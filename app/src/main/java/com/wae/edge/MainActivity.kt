@@ -1,6 +1,7 @@
 package com.wae.edge
 
 import android.os.Bundle
+import android.os.StatFs
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
@@ -140,11 +141,22 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                     val stagingFolder = if (parentPath.isBlank()) repoFolder else {
                         File(repoFolder, "dir_${kotlin.math.abs(parentPath.hashCode().toLong())}")
                     }
+                    val expectedSize = request.sizeBytes
+                    if (expectedSize != null) {
+                        val availableBytes = StatFs(context.filesDir.absolutePath).availableBytes
+                        val reserveBytes = 128L * 1024L * 1024L
+                        if (availableBytes < expectedSize || availableBytes - expectedSize < reserveBytes) {
+                            throw IllegalStateException(
+                                "Not enough app storage. Free at least ${formatBytes(expectedSize + reserveBytes - availableBytes)} more before downloading."
+                            )
+                        }
+                    }
                     val downloader = ResumableModelDownloader(stagingFolder)
                     val downloaded = downloader.download(
                         url = hubRepository.downloadUrl(request.repoId, request.path),
                         fileName = request.fileName,
                         expectedSha256 = request.sha256,
+                        expectedSizeBytes = request.sizeBytes,
                         headers = secretStore.read("hf_token")?.let { token ->
                             mapOf("Authorization" to "Bearer $token")
                         } ?: emptyMap()
@@ -401,7 +413,13 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                                 if (modelId != null) {
                                     val safeName = file.displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(175)
                                     val destinationName = if (safeName.endsWith(".gguf", true)) safeName else "$safeName.gguf"
-                                    val request = PendingModelDownload(modelId, file.path, destinationName, file.lfsSha256)
+                                    val request = PendingModelDownload(
+                                        repoId = modelId,
+                                        path = file.path,
+                                        fileName = destinationName,
+                                        sha256 = file.lfsSha256,
+                                        sizeBytes = file.sizeBytes
+                                    )
                                     if (downloadQueue.none { it.repoId == request.repoId && it.path == request.path }) {
                                         downloadQueue = downloadQueue + request
                                         recoveryStore.save(downloadQueue)
