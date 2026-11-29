@@ -837,10 +837,16 @@ private fun HubDiscoveryScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 10.sp
         )
-        if (downloadMessage != null) {
+        if (downloadMessage != null || queuedDownloadCount > 0) {
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Column(Modifier.padding(12.dp)) {
-                    Text(downloadMessage, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    if (downloadMessage != null) Text(downloadMessage, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    if (queuedDownloadCount > 0) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("$queuedDownloadCount file(s) queued or active", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            TextButton(onClick = onResumeDownloadQueue) { Text("Start / resume") }
+                        }
+                    }
                     downloadProgress?.let { progress ->
                         Spacer(Modifier.height(7.dp))
                         LinearProgressIndicator(progress = { progress.fraction ?: 0f }, modifier = Modifier.fillMaxWidth())
@@ -882,7 +888,7 @@ private fun HubDiscoveryScreen(
                             Button(onClick = { onDownload(file) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
                                 Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Download", fontSize = 10.sp)
+                                Text("Queue", fontSize = 10.sp)
                             }
                         }
                     }
