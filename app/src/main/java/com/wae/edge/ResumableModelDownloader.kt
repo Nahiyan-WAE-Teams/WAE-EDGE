@@ -94,9 +94,14 @@ class ResumableModelDownloader(
                     val contentRange = connection.getHeaderField("Content-Range")
                     val append = offset > 0L && code == HttpURLConnection.HTTP_PARTIAL &&
                         contentRange?.startsWith("bytes ${offset}-", ignoreCase = true) == true
-                    if (offset > 0L && !append) {
+                    if (offset > 0L && code == HttpURLConnection.HTTP_PARTIAL && !append) {
+                        throw IOException("Server returned an invalid Content-Range; partial data was retained.")
+                    }
+                    if (offset > 0L && code == HttpURLConnection.HTTP_OK) {
+                        // Range was ignored or If-Range detected a changed object. This is a full response.
                         part.delete()
                         saved.remove("etag")
+                        saved.remove("total")
                     }
                     val startOffset = if (append) offset else 0L
                     val responseLength = connection.getHeaderFieldLong("Content-Length", -1L)
