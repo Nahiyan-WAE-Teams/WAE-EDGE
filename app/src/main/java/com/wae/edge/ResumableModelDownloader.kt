@@ -82,6 +82,7 @@ class ResumableModelDownloader(
                         }
                         part.delete()
                         saved.remove("etag")
+                        saved.remove("lastModified")
                         saved.remove("total")
                         persist(metadata, saved)
                         throw IOException("Server rejected resume offset; restarting transfer.")
@@ -91,6 +92,17 @@ class ResumableModelDownloader(
                     }
                     val responseEtag = connection.getHeaderField("ETag")
                     val responseLastModified = connection.getHeaderField("Last-Modified")
+                    if (offset > 0L && code == HttpURLConnection.HTTP_PARTIAL &&
+                        ((!oldEtag.isNullOrBlank() && !responseEtag.isNullOrBlank() && oldEtag != responseEtag) ||
+                            (!oldLastModified.isNullOrBlank() && !responseLastModified.isNullOrBlank() && oldLastModified != responseLastModified))
+                    ) {
+                        part.delete()
+                        saved.remove("etag")
+                        saved.remove("lastModified")
+                        saved.remove("total")
+                        persist(metadata, saved)
+                        throw IOException("Remote model changed during resume; restarting from byte zero.")
+                    }
                     val contentRange = connection.getHeaderField("Content-Range")
                     val parsedRange = if (code == HttpURLConnection.HTTP_PARTIAL) parseContentRange(contentRange) else null
                     if (code == HttpURLConnection.HTTP_PARTIAL && parsedRange == null) {
@@ -98,6 +110,9 @@ class ResumableModelDownloader(
                     }
                     if (code == HttpURLConnection.HTTP_PARTIAL && parsedRange!!.first != offset) {
                         throw IOException("Server returned an unexpected byte range; partial data was retained.")
+                    }
+                    if (code == HttpURLConnection.HTTP_PARTIAL && parsedRange!!.third == null) {
+                        throw IOException("Server omitted the total object size; safe completion cannot be verified.")
                     }
                     val append = offset > 0L && code == HttpURLConnection.HTTP_PARTIAL
                     val responseLength = connection.getHeaderFieldLong("Content-Length", -1L)
