@@ -146,7 +146,6 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                     downloadQueue = downloadQueue.drop(1)
                     recoveryStore.save(downloadQueue)
                     downloadMessage = "Downloaded ${entry.name} · ${downloadQueue.size} remaining"
-                    snackbarHostState.showSnackbar("Added ${entry.name} to the local library.")
                 } catch (cancelled: CancellationException) {
                     downloadMessage = "Queue paused. Partial data is retained for resume."
                     throw cancelled
