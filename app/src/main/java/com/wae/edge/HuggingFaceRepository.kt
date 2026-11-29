@@ -28,6 +28,7 @@ internal data class HubFile(
 }
 
 internal class HuggingFaceRepository(
+    private val tokenProvider: () -> String? = { null },
     private val connectTimeoutMs: Int = 15_000,
     private val readTimeoutMs: Int = 30_000
 ) {
@@ -100,6 +101,9 @@ internal class HuggingFaceRepository(
         connection.requestMethod = "GET"
         connection.setRequestProperty("Accept", "application/json")
         connection.setRequestProperty("User-Agent", "WAE-edge-Android/0.1")
+        tokenProvider()?.takeIf { it.isNotBlank() }?.let {
+            connection.setRequestProperty("Authorization", "Bearer $it")
+        }
         return try {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
