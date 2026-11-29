@@ -75,7 +75,7 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     val recoveryStore = remember(context) { DownloadRecoveryStore(context) }
     val recoveredDownload = remember(context) { recoveryStore.load() }
     val secretStore = remember(context) { LocalSecretStore(context) }
-    val hubRepository = remember(secretStore) { HuggingFaceRepository { secretStore.read("hf_token") } }
+    val hubRepository = remember(secretStore) { HuggingFaceRepository(tokenProvider = { secretStore.read("hf_token") }) }
     var importedModels by remember { mutableStateOf(modelStore.load()) }
     var hubQuery by remember { mutableStateOf("") }
     var hubModels by remember { mutableStateOf(emptyList<HubModel>()) }
