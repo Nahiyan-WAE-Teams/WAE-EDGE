@@ -1,0 +1,580 @@
+package com.wae.edge
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val Mint = Color(0xFF8CF5CE)
+private val DarkBg = Color(0xFF0D1110)
+private val DarkSurface = Color(0xFF171D1B)
+private val DarkRaised = Color(0xFF202825)
+private val LightBg = Color(0xFFF4F7F5)
+private val LightSurface = Color(0xFFFFFFFF)
+private val Ink = Color(0xFF14201B)
+private val MutedDark = Color(0xFF9AA9A2)
+private val MutedLight = Color(0xFF66756E)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { WaeEdgeApp() }
+    }
+}
+
+private enum class AppTab(val label: String) {
+    Chat("Chat"), Models("Models"), Runtime("Runtime"), Settings("Settings")
+}
+
+private data class ModelEntry(
+    val name: String,
+    val format: String,
+    val uri: String? = null
+)
+
+@Composable
+private fun WaeEdgeApp() {
+    var dark by remember { mutableStateOf(true) }
+    var tab by remember { mutableStateOf(AppTab.Chat) }
+    var prompt by remember { mutableStateOf("") }
+    var importedModels by remember { mutableStateOf(emptyList<ModelEntry>()) }
+
+    val picker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let {
+            val displayName = it.lastPathSegment
+                ?.substringAfterLast('/')
+                ?.substringAfterLast(':')
+                ?: "Imported GGUF model"
+            importedModels = importedModels + ModelEntry(
+                name = displayName,
+                format = "GGUF · imported file",
+                uri = it.toString()
+            )
+        }
+    }
+
+    val colors = if (dark) {
+        darkColorScheme(
+            primary = Mint,
+            onPrimary = Color(0xFF06251A),
+            background = DarkBg,
+            onBackground = Color(0xFFEAF2EE),
+            surface = DarkSurface,
+            onSurface = Color(0xFFEAF2EE),
+            surfaceVariant = DarkRaised,
+            onSurfaceVariant = MutedDark,
+            secondary = Mint
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFF087D59),
+            onPrimary = Color.White,
+            background = LightBg,
+            onBackground = Ink,
+            surface = LightSurface,
+            onSurface = Ink,
+            surfaceVariant = Color(0xFFE8EFEB),
+            onSurfaceVariant = MutedLight,
+            secondary = Color(0xFF087D59)
+        )
+    }
+
+    MaterialTheme(colorScheme = colors) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 0.dp
+                ) {
+                    AppTab.values().forEach { item ->
+                        NavigationBarItem(
+                            selected = tab == item,
+                            onClick = { tab = item },
+                            icon = {
+                                Icon(
+                                    imageVector = when (item) {
+                                        AppTab.Chat -> Icons.Rounded.Forum
+                                        AppTab.Models -> Icons.Rounded.Memory
+                                        AppTab.Runtime -> Icons.Rounded.Tune
+                                        AppTab.Settings -> Icons.Rounded.Settings
+                                    },
+                                    contentDescription = item.label
+                                )
+                            },
+                            label = { Text(item.label, fontSize = 10.sp) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        )
+                    }
+                }
+            }
+        ) { insets ->
+            Column(Modifier.fillMaxSize().padding(insets)) {
+                TopBar(dark = dark, onThemeToggle = { dark = !dark })
+                AnimatedContent(targetState = tab, label = "screen-transition") { current ->
+                    when (current) {
+                        AppTab.Chat -> ChatScreen(
+                            prompt = prompt,
+                            onPromptChange = { prompt = it },
+                            onOpenModels = { tab = AppTab.Models }
+                        )
+                        AppTab.Models -> ModelsScreen(
+                            models = importedModels,
+                            onImport = { picker.launch(arrayOf("*/*")) }
+                        )
+                        AppTab.Runtime -> RuntimeScreen()
+                        AppTab.Settings -> SettingsScreen(
+                            dark = dark,
+                            onThemeChange = { dark = it }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopBar(dark: Boolean, onThemeToggle: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Mint),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Rounded.Bolt, contentDescription = null, tint = Color(0xFF06251A))
+        }
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f)) {
+            Text("WAE edge", fontWeight = FontWeight.Bold, fontSize = 18.sp, letterSpacing = (-0.4).sp)
+            Text(
+                "ON-DEVICE AI WORKSTATION",
+                fontSize = 9.sp,
+                letterSpacing = 1.2.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceVariant
+        ) {
+            Row(
+                Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFFFB85C)))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "ENGINE OFFLINE",
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        IconButton(onClick = onThemeToggle) {
+            Icon(
+                if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                contentDescription = "Toggle theme"
+            )
+        }
+    }
+}
+
+@Composable
+private fun ScreenHeading(kicker: String, title: String, subtitle: String? = null) {
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Text(
+            kicker.uppercase(),
+            color = MaterialTheme.colorScheme.primary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.5.sp
+        )
+        Spacer(Modifier.height(5.dp))
+        Text(title, fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
+        if (subtitle != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun ChatScreen(
+    prompt: String,
+    onPromptChange: (String) -> Unit,
+    onOpenModels: () -> Unit
+) {
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeading(
+            "WORKSPACE / SESSION 01",
+            "Your local AI space.",
+            "Private inference, directly on your device."
+        )
+        Column(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.Hub,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("INFERENCE STATUS", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("NOT CONNECTED", color = Color(0xFFFFB85C), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("Connect a local model to begin.", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        "The workspace is ready. The native llama.cpp engine is the next integration milestone.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Button(
+                        onClick = onOpenModels,
+                        shape = RoundedCornerShape(11.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
+                    ) {
+                        Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("Open model library", fontSize = 12.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(
+                "WORKSTATION",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                letterSpacing = 1.4.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            QuickAction(Icons.Rounded.Memory, "Local model runtime", "GGUF inference · llama.cpp integration planned")
+            QuickAction(Icons.Rounded.Speed, "Hardware diagnostics", "Vulkan capability and device checks")
+            QuickAction(Icons.Rounded.Lock, "Local-first privacy", "No cloud inference configured")
+            Spacer(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "TARGET DEVICE",
+                    fontSize = 9.sp,
+                    letterSpacing = 1.1.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "SNAPDRAGON 662 · ADRENO 610",
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
+            Row(
+                Modifier.fillMaxWidth().padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BasicTextField(
+                    value = prompt,
+                    onValueChange = onPromptChange,
+                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 12.dp),
+                    textStyle = LocalTextStyle.current.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 14.sp
+                    ),
+                    decorationBox = { inner ->
+                        Box {
+                            if (prompt.isEmpty()) {
+                                Text(
+                                    "Message your local model…",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 14.sp
+                                )
+                            }
+                            inner()
+                        }
+                    }
+                )
+                IconButton(
+                    onClick = {},
+                    enabled = false,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                ) {
+                    Icon(
+                        Icons.Rounded.ArrowUpward,
+                        contentDescription = "Send unavailable until runtime is connected",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    detail: String
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+        }
+        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ModelsScreen(models: List<ModelEntry>, onImport: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeading("LOCAL ASSETS", "Model library", "Import and organize local GGUF model files.")
+        Row(
+            Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "${models.size} IMPORTED MODELS",
+                fontSize = 10.sp,
+                letterSpacing = 1.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Button(
+                onClick = onImport,
+                shape = RoundedCornerShape(11.dp),
+                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("Import GGUF", fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        if (models.isEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().weight(1f).padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(38.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("Your library is empty", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    "Import a .gguf file from device storage. Model loading will be enabled when the native runtime is integrated.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(models) { model ->
+                    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(15.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.Memory, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(model.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(model.format, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("IMPORTED", fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RuntimeScreen() {
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeading("DEVICE TELEMETRY", "Runtime", "Backend status and measured performance.")
+        Column(
+            Modifier.padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        "TARGET HARDWARE",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.2.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text("Qualcomm Snapdragon 662", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Adreno 610 · ARM64 · OPPO A74 4G", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(14.dp))
+                    RuntimeRow("Vulkan backend", "Pending device verification")
+                    RuntimeRow("GPU offload", "Not initialized")
+                    RuntimeRow("CPU inference", "Engine not integrated")
+                    RuntimeRow("Tokens / second", "—")
+                }
+            }
+            Text(
+                "RESOURCE MONITOR",
+                fontSize = 10.sp,
+                letterSpacing = 1.2.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Bold
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MetricCard("RAM", "—", "Awaiting telemetry", Modifier.weight(1f))
+                MetricCard("GPU", "—", "Driver telemetry", Modifier.weight(1f))
+            }
+            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(14.dp)) {
+                Row(Modifier.padding(13.dp), verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(9.dp))
+                    Text(
+                        "Android has no universal GPU-utilization API. WAE edge will display measured values where available, never invented percentages.",
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RuntimeRow(label: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun MetricCard(title: String, value: String, detail: String, modifier: Modifier) {
+    Surface(modifier, color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Text(title, fontSize = 10.sp, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(10.dp))
+            Text(value, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text(detail, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(dark: Boolean, onThemeChange: (Boolean) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeading("PREFERENCES", "Settings", "Configure the workstation.")
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        "APPEARANCE",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Dark theme", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Graphite and electric mint palette", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = dark, onCheckedChange = onThemeChange)
+                    }
+                }
+            }
+            SettingsCard("INFERENCE", "Runtime backend", "llama.cpp · Vulkan / CPU")
+            SettingsCard("MODEL DEFAULTS", "Context length", "Conservative defaults for 6 GB RAM")
+            SettingsCard("PRIVACY", "Local-first storage", "No cloud inference configured")
+            SettingsCard("ABOUT", "WAE edge", "Version 0.1.0 · Development build")
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(group: String, title: String, detail: String) {
+    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(15.dp)) {
+            Text(group, fontSize = 9.sp, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(5.dp))
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(detail, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
