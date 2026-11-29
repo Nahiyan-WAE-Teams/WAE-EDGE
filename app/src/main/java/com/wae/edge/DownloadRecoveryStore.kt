@@ -1,6 +1,7 @@
 package com.wae.edge
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 
 internal data class PendingModelDownload(
@@ -16,33 +17,45 @@ internal class DownloadRecoveryStore(context: Context) {
         Context.MODE_PRIVATE
     )
 
-    fun load(): PendingModelDownload? {
-        val raw = preferences.getString(KEY_PENDING, null) ?: return null
+    fun load(): List<PendingModelDownload> {
+        val raw = preferences.getString(KEY_PENDING, null) ?: return emptyList()
         return runCatching {
-            val value = JSONObject(raw)
-            PendingModelDownload(
-                repoId = value.getString("repo"),
-                path = value.getString("path"),
-                fileName = value.getString("file"),
-                sha256 = value.optString("sha256").takeIf { it.isNotBlank() && it != "null" }
+            val array = JSONArray(raw)
+            buildList {
+                for (index in 0 until array.length()) {
+                    val value = array.optJSONObject(index) ?: continue
+                    val repo = value.optString("repo")
+                    val path = value.optString("path")
+                    val file = value.optString("file")
+                    if (repo.isBlank() || path.isBlank() || file.isBlank()) continue
+                    add(
+                        PendingModelDownload(
+                            repoId = repo,
+                            path = path,
+                            fileName = file,
+                            sha256 = value.optString("sha256").takeIf { it.isNotBlank() && it != "null" }
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun save(downloads: List<PendingModelDownload>) {
+        val array = JSONArray()
+        downloads.forEach { download ->
+            array.put(
+                JSONObject()
+                    .put("repo", download.repoId)
+                    .put("path", download.path)
+                    .put("file", download.fileName)
+                    .put("sha256", download.sha256)
             )
-        }.getOrNull()
-    }
-
-    fun save(download: PendingModelDownload) {
-        val value = JSONObject()
-            .put("repo", download.repoId)
-            .put("path", download.path)
-            .put("file", download.fileName)
-            .put("sha256", download.sha256)
-        preferences.edit().putString(KEY_PENDING, value.toString()).apply()
-    }
-
-    fun clear() {
-        preferences.edit().remove(KEY_PENDING).apply()
+        }
+        preferences.edit().putString(KEY_PENDING, array.toString()).apply()
     }
 
     companion object {
-        private const val KEY_PENDING = "pending_model_download_v1"
+        private const val KEY_PENDING = "pending_model_download_queue_v1"
     }
 }
