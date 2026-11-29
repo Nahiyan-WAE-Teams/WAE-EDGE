@@ -9,10 +9,11 @@ This repository is being initialized. The first milestone is a native Kotlin + J
 ### Planned milestones
 
 1. Native Android UI with premium dark/light themes.
-2. GGUF model import and local model library.
-3. llama.cpp Android JNI integration.
-4. Vulkan backend investigation and validation on Adreno 610.
-5. CPU fallback, runtime diagnostics, and measured benchmarks.
+2. Local device profiling and hardware-aware model recommendation labels.
+3. GGUF model import and local model library.
+4. llama.cpp Android JNI integration.
+5. Vulkan backend investigation and validation on supported devices.
+6. CPU fallback, runtime diagnostics, and measured benchmarks.
 
 ## Build
 
@@ -36,3 +37,15 @@ GitHub Actions builds the debug APK on pushes and pull requests.
 ## License
 
 License to be selected before public distribution.
+
+## Device profiling and recommendations
+
+At application startup, WAE edge reads the local Android device profile before rendering compatibility labels. The profile includes device identity, Android/API version, supported ABIs, processor core count, total and available RAM, free app-volume storage, and Vulkan feature advertisement. This information is read locally and is not sent to Hugging Face.
+
+Model discovery is intended to remain unrestricted. Recommendation labels are advisory:
+- **Recommended:** estimated model working set fits a conservative RAM budget.
+- **Possible:** may require a shorter context or reduced offload.
+- **Not recommended:** estimated working set exceeds the practical RAM budget.
+- **Unknown:** model size metadata is unavailable.
+
+Current compatibility estimates use GGUF file size as an initial signal. They are not a substitute for parsing GGUF metadata, accounting for context/KV cache, or measuring real llama.cpp memory use and token throughput. Vulkan advertisement is not proof that the Vulkan backend can initialize or accelerate inference.
