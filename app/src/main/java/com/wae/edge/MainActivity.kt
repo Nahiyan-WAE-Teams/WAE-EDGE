@@ -478,6 +478,7 @@ private fun ModelsScreen(
                             Column(horizontalAlignment = Alignment.End) {
                                 RecommendationChip(assessment.level)
                                 Text(model.sizeBytes?.asGb() ?: "Size unknown", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(assessment.reason, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
