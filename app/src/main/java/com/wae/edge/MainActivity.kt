@@ -569,11 +569,28 @@ private fun ModelsScreen(
     deviceProfile: DeviceProfile,
     onImport: () -> Unit,
     selectedModel: String?,
+    hubQuery: String,
+    hubModels: List<HubModel>,
+    hubFiles: List<HubFile>,
+    activeHubModel: String?,
+    hubLoading: Boolean,
+    hubError: String?,
+    downloadProgress: ResumableModelDownloader.Progress?,
+    downloadMessage: String?,
+    onHubQueryChange: (String) -> Unit,
+    onSearchHub: (String) -> Unit,
+    onOpenHubModel: (String) -> Unit,
+    onDownloadHubFile: (HubFile) -> Unit,
+    onCancelDownload: () -> Unit,
     onSelectModel: (String) -> Unit,
     onNotify: (String) -> Unit
 ) {
+    var selectedTab by remember { mutableIntStateOf(0) }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 1 && hubModels.isEmpty() && !hubLoading) onSearchHub("")
+    }
     Column(Modifier.fillMaxSize()) {
-        ScreenHeading("MODEL DISCOVERY", "Model library", "Recommendations are calculated from this device's detected hardware.")
+        ScreenHeading("MODEL DISCOVERY", "Model library", "Browse public Hugging Face repositories or manage local GGUF files.")
         Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(14.dp), modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
             Column(Modifier.padding(13.dp)) {
                 Text("DEVICE PROFILE READY", fontSize = 9.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -582,92 +599,190 @@ private fun ModelsScreen(
                 Text("${deviceProfile.totalRamGb.toInt()} GB RAM · ${deviceProfile.cpuCores} CPU cores · Android ${deviceProfile.androidVersion}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Row(
-            Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "${models.size} IMPORTED MODELS",
-                fontSize = 10.sp,
-                letterSpacing = 1.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
-            Button(
-                onClick = onImport,
-                shape = RoundedCornerShape(11.dp),
-                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(5.dp))
-                Text("Import GGUF", fontSize = 12.sp)
-            }
+        TabRow(selectedTabIndex = selectedTab, modifier = Modifier.padding(horizontal = 20.dp)) {
+            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Local · ${models.size}") })
+            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Hugging Face") })
         }
-        Spacer(Modifier.height(14.dp))
-        if (models.isEmpty()) {
-            Column(
-                Modifier.fillMaxWidth().weight(1f).padding(28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+        if (selectedTab == 0) {
+            Row(
+                Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(38.dp))
-                Spacer(Modifier.height(12.dp))
-                Text("Your library is empty", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                Spacer(Modifier.height(5.dp))
-                Text(
-                    "Import a .gguf file from device storage. Model loading will be enabled when the native runtime is integrated.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp
-                )
+                Text("IMPORTED MODELS", fontSize = 10.sp, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Button(onClick = onImport, shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Import GGUF", fontSize = 12.sp)
+                }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(models) { model ->
-                    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(15.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Rounded.Memory, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(model.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    if (model.accessible) model.format else "GGUF · source permission unavailable",
-                                    fontSize = 10.sp,
-                                    color = if (model.accessible) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFD65B5B)
-                                )
-                            }
-                            val assessment = ModelCompatibility.assess(model.sizeBytes, deviceProfile)
-                            Column(horizontalAlignment = Alignment.End) {
-                                RecommendationChip(assessment.level)
-                                Text(model.sizeBytes?.asGb() ?: "Size unknown", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(assessment.reason, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (models.isEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().weight(1f).padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(38.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text("Your library is empty", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Spacer(Modifier.height(5.dp))
+                    Text("Import a .gguf file or find one in the Hugging Face tab.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 18.sp)
+                    TextButton(onClick = { selectedTab = 1 }) { Text("Discover models") }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(models, key = { it.uri ?: it.name }) { model ->
+                        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.Memory, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(model.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(if (model.accessible) model.format else "Source permission unavailable", fontSize = 10.sp, color = if (model.accessible) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFD65B5B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        RecommendationChip(ModelCompatibility.assess(model.sizeBytes, deviceProfile).level)
+                                        Text(model.sizeBytes?.asGb() ?: "Size unknown", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(enabled = model.accessible && model.uri != null, onClick = {
+                                        model.uri?.let(onSelectModel)
+                                        onNotify("Selected ${model.name}. Generation settings apply to this model.")
+                                    }) { Text(if (selectedModel == model.uri) "Selected" else "Use model") }
+                                }
                             }
                         }
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.End) {
-                            if (selectedModel == model.uri) {
-                                Text("SELECTED FOR CHAT", color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            } else {
-                                TextButton(
-                                    enabled = model.accessible && model.uri != null,
-                                    onClick = {
-                                        model.uri?.let(onSelectModel)
-                                        onNotify("Selected " + model.name + ". Generation settings apply to this model.")
-                                    }
-                                ) { Text("Use this model") }
+                    }
+                }
+            }
+        } else {
+            HubDiscoveryScreen(
+                query = hubQuery,
+                models = hubModels,
+                files = hubFiles,
+                activeModel = activeHubModel,
+                loading = hubLoading,
+                error = hubError,
+                downloadProgress = downloadProgress,
+                downloadMessage = downloadMessage,
+                deviceProfile = deviceProfile,
+                onQueryChange = onHubQueryChange,
+                onSearch = onSearchHub,
+                onOpenModel = onOpenHubModel,
+                onDownload = onDownloadHubFile,
+                onCancelDownload = onCancelDownload
+            )
+        }
+    }
+}
+
+@Composable
+private fun HubDiscoveryScreen(
+    query: String,
+    models: List<HubModel>,
+    files: List<HubFile>,
+    activeModel: String?,
+    loading: Boolean,
+    error: String?,
+    downloadProgress: ResumableModelDownloader.Progress?,
+    downloadMessage: String?,
+    deviceProfile: DeviceProfile,
+    onQueryChange: (String) -> Unit,
+    onSearch: (String) -> Unit,
+    onOpenModel: (String) -> Unit,
+    onDownload: (HubFile) -> Unit,
+    onCancelDownload: () -> Unit
+) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text("Search models") },
+                placeholder = { Text("e.g. Qwen, Llama, Gemma") }
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = { onSearch(query) }, enabled = !loading, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 15.dp)) {
+                Icon(Icons.Rounded.Search, contentDescription = "Search Hugging Face")
+            }
+        }
+        Text(
+            "Public Hub catalogue · ranked by downloads · device compatibility never filters results",
+            modifier = Modifier.padding(horizontal = 20.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 10.sp
+        )
+        if (downloadMessage != null) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(downloadMessage, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    downloadProgress?.let { progress ->
+                        Spacer(Modifier.height(7.dp))
+                        LinearProgressIndicator(progress = { progress.fraction ?: 0f }, modifier = Modifier.fillMaxWidth())
+                        Text(
+                            "${progress.downloadedBytes.asGb()} / ${progress.totalBytes?.asGb() ?: "Unknown"} · attempt ${progress.attempt}",
+                            fontSize = 9.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(onClick = onCancelDownload) { Text("Pause download") }
+                    }
+                }
+            }
+        }
+        if (error != null) {
+            Text(error, color = Color(0xFFD65B5B), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        }
+        if (loading) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+        }
+        if (activeModel != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { onOpenModel("") }) { Text("Back to results") }
+                Text(activeModel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
+            if (files.isEmpty() && !loading && error == null) {
+                Text("Loading GGUF files…", modifier = Modifier.padding(20.dp), fontSize = 12.sp)
+            }
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(files, key = { it.path }) { file ->
+                    val assessment = ModelCompatibility.assess(file.sizeBytes, deviceProfile)
+                    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(13.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(file.displayName, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(file.sizeBytes?.asGb() ?: "Size unknown", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                RecommendationChip(assessment.level)
                             }
+                            Button(onClick = { onDownload(file) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Download", fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(models, key = { it.id }) { model ->
+                    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(14.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(model.id, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text("${model.downloads} downloads · ${model.likes} likes", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(model.pipeline ?: "Model repository", fontSize = 9.sp, color = MaterialTheme.colorScheme.primary)
+                                if (model.gated) Text("Gated repository · access approval may be required", fontSize = 9.sp, color = Color(0xFFE0A43B))
+                            }
+                            TextButton(onClick = { onOpenModel(model.id) }) { Text("GGUF files") }
                         }
                     }
                 }
@@ -675,7 +790,6 @@ private fun ModelsScreen(
         }
     }
 }
-
 
 @Composable
 private fun RecommendationChip(level: RecommendationLevel) {
