@@ -1,0 +1,68 @@
+package com.wae.edge
+
+import android.content.Context
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Stores the user's imported model references locally.
+ *
+ * The document itself stays in the provider selected by the user. Only its
+ * display metadata and content URI are stored in app preferences.
+ */
+internal class ModelLibraryStore(context: Context) {
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences(
+        "wae_edge_model_library",
+        Context.MODE_PRIVATE
+    )
+
+    fun load(): List<ModelEntry> {
+        val raw = preferences.getString(KEY_MODELS, null) ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            val grants = appContext.contentResolver.persistedUriPermissions
+                .filter { it.isReadPermission }
+                .map { it.uri.toString() }
+                .toSet()
+
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val uri = item.optString("uri").takeIf { it.isNotBlank() } ?: continue
+                    add(
+                        ModelEntry(
+                            name = item.optString("name", "Imported GGUF model"),
+                            format = item.optString("format", "GGUF · imported file"),
+                            uri = uri,
+                            sizeBytes = item.optLong("sizeBytes", -1L).takeIf { it >= 0L },
+                            accessible = uri in grants
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun save(models: List<ModelEntry>) {
+        val array = JSONArray()
+        models.forEach { model ->
+            val uri = model.uri ?: return@forEach
+            array.put(
+                JSONObject()
+                    .put("name", model.name)
+                    .put("format", model.format)
+                    .put("uri", uri)
+                    .put("sizeBytes", model.sizeBytes ?: JSONObject.NULL)
+            )
+        }
+        preferences.edit().putString(KEY_MODELS, array.toString()).apply()
+    }
+
+    companion object {
+        private const val KEY_MODELS = "imported_models_v1"
+    }
+}
