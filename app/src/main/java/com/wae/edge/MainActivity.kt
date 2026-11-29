@@ -525,7 +525,7 @@ private fun ChatScreen(
         ScreenHeading(
             "WORKSPACE / SESSION 01",
             "Your local AI space.",
-            "Private inference, directly on your device."
+            "A private workspace for on-device models. Runtime integration is in progress."
         )
         Column(
             Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)
@@ -533,9 +533,10 @@ private fun ChatScreen(
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f), RoundedCornerShape(18.dp)),
+                tonalElevation = 2.dp
             ) {
-                Column(Modifier.padding(16.dp)) {
+                Column(Modifier.padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Rounded.Hub,
@@ -549,10 +550,10 @@ private fun ChatScreen(
                         Text("NOT CONNECTED", color = Color(0xFFFFB85C), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text("Connect a local model to begin.", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Your workspace is ready.", fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.25).sp)
                     Spacer(Modifier.height(5.dp))
                     Text(
-                        "The workspace is ready. The native llama.cpp engine is the next integration milestone.",
+                        "Import a GGUF model to prepare your library. Local generation will become available when the native runtime is connected.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp,
                         lineHeight = 18.sp
@@ -598,9 +599,13 @@ private fun ChatScreen(
                 )
             }
         }
-        Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp,
+            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f), RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+        ) {
             Row(
-                Modifier.fillMaxWidth().padding(12.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BasicTextField(
@@ -647,23 +652,30 @@ private fun QuickAction(
     title: String,
     detail: String
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(15.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f), RoundedCornerShape(15.dp))
     ) {
-        Box(
-            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.11f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Spacer(Modifier.height(2.dp))
+                Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, lineHeight = 15.sp)
+            }
         }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-        }
-        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1160,12 +1172,17 @@ private fun SettingSlider(
 
 @Composable
 private fun SettingsCard(group: String, title: String, detail: String) {
-    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.fillMaxWidth().padding(15.dp)) {
-            Text(group, fontSize = 9.sp, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(5.dp))
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(detail, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(17.dp)) {
+            Text(group, fontSize = 10.sp, letterSpacing = 1.25.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(7.dp))
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(3.dp))
+            Text(detail, fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
