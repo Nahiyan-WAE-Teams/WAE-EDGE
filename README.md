@@ -1,51 +1,59 @@
 # WAE edge
 
-**A local-first Android LLM workstation.** Run quantized language models on-device, with an initial target of the OPPO A74 4G (Snapdragon 662 / Adreno 610).
+**A local-first Android LLM workstation.** Discover GGUF models, manage local model files, inspect device capability, and prepare an on-device inference workspace.
 
-## Project status
+## Current implementation
 
-This repository is being initialized. The first milestone is a native Kotlin + Jetpack Compose application shell. Native inference is a separate milestone and will not be marked as working until a real model is loaded and benchmarked on-device.
+- Kotlin + Jetpack Compose Android application (minSdk 26, targetSdk 35).
+- Dark and light themes with locally persisted preference.
+- Local device profile: Android version, model/manufacturer, ABI, CPU cores, RAM, app-volume storage, and Vulkan feature advertisement.
+- Advisory compatibility estimates: Recommended, Possible, Not recommended, Unknown. These labels never filter model discovery or block a download.
+- Import GGUF files through Android's Storage Access Framework. Persisted URI permissions and model metadata restore the library after app restarts.
+- Hugging Face Hub search and repository browsing, including GGUF file discovery, file sizes, gated-repository indication, and compatibility estimates.
+- HTTPS model downloads into app-private storage, with partial-file retention, byte-range resume, ETag/Last-Modified validation, retries, and optional SHA-256 verification.
+- Download recovery metadata is saved locally. After an app restart, reopen the same repository and select the same file to resume the staged transfer.
+- Generation controls are saved per selected model. They are not connected to an inference engine yet.
+- Runtime diagnostics clearly distinguish advertised device features from initialized backends.
 
-### Planned milestones
+## Build and test
 
-1. Native Android UI with premium dark/light themes.
-2. Local device profiling and hardware-aware model recommendation labels.
-3. GGUF model import and local model library.
-4. llama.cpp Android JNI integration.
-5. Vulkan backend investigation and validation on supported devices.
-6. CPU fallback, runtime diagnostics, and measured benchmarks.
-
-## Build
-
-Open the project in Android Studio with JDK 17 and Android SDK 35, then run:
+Use Android Studio with JDK 17 and Android SDK 35, or run:
 
 ```bash
-gradle :app:assembleDebug
+gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-GitHub Actions builds the debug APK on pushes and pull requests.
+GitHub Actions runs unit tests, Kotlin compilation, Android Lint, and debug APK assembly. Successful runs publish a `wae-edge-debug` artifact for 14 days.
 
-## Hardware target
+## Hugging Face access
+
+Public repositories can be searched without an account. Gated or private repositories require the user to have the appropriate Hugging Face access and authentication; token support is not yet implemented in the app. The app does not upload the device profile to Hugging Face.
+
+## Download behavior
+
+Downloads are staged in the app's private `files/models` directory. Interrupted transfers keep their partial data and metadata. Resume is attempted only when the server provides a validator suitable for safe range requests. If the server ignores range requests or the remote object changes, the transfer restarts from byte zero rather than joining incompatible file versions.
+
+A completed download is added to the local model library. Current UI supports one active transfer at a time; multi-file queue management and split-shard grouping remain planned.
+
+## Inference status
+
+**Native inference is not integrated yet.** The chat screen does not generate simulated responses. llama.cpp/JNI integration, CPU execution, Vulkan initialization, cancellation, token streaming, and real performance measurements are future milestones. The runtime screen does not claim GPU acceleration until a backend is actually initialized and measured.
+
+## Device compatibility
+
+GGUF file size is an initial memory signal, not a precise runtime requirement. Context length, KV cache, architecture, quantization, runtime overhead, and GPU offload affect actual memory use. Compatibility is therefore advisory and can be overridden by the user.
+
+The presence of a Vulkan feature flag does not prove that a compatible Vulkan driver or llama.cpp backend can initialize successfully.
+
+## Initial hardware target
 
 - Device: OPPO A74 4G
 - SoC: Qualcomm Snapdragon 662
 - GPU: Adreno 610
 - ABI: arm64-v8a
 
-**GPU note:** the presence of an Adreno GPU does not guarantee that the installed Android driver and chosen llama.cpp revision support Vulkan inference. Vulkan device enumeration, backend initialization, and actual GPU offload must be tested on the target phone. CPU inference remains the fallback.
+The app profiles the actual device at runtime. These target-device details are not hardcoded into compatibility decisions.
 
 ## License
 
 License to be selected before public distribution.
-
-## Device profiling and recommendations
-
-At application startup, WAE edge reads the local Android device profile before rendering compatibility labels. The profile includes device identity, Android/API version, supported ABIs, processor core count, total and available RAM, free app-volume storage, and Vulkan feature advertisement. This information is read locally and is not sent to Hugging Face.
-
-Model discovery is intended to remain unrestricted. Recommendation labels are advisory:
-- **Recommended:** estimated model working set fits a conservative RAM budget.
-- **Possible:** may require a shorter context or reduced offload.
-- **Not recommended:** estimated working set exceeds the practical RAM budget.
-- **Unknown:** model size metadata is unavailable.
-
-Current compatibility estimates use GGUF file size as an initial signal. They are not a substitute for parsing GGUF metadata, accounting for context/KV cache, or measuring real llama.cpp memory use and token throughput. Vulkan advertisement is not proof that the Vulkan backend can initialize or accelerate inference.
