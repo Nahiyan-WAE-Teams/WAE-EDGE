@@ -912,7 +912,25 @@ private fun HubDiscoveryScreen(
             }
         }
         if (error != null) {
-            Text(error, color = Color(0xFFD65B5B), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            Surface(
+                color = Color(0xFFD65B5B).copy(alpha = 0.08f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = Color(0xFFD65B5B), modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(error, color = Color(0xFFD65B5B), fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        if (activeModel != null) onOpenModel(activeModel) else onSearch(query)
+                    }, enabled = !loading) {
+                        Text("Retry")
+                    }
+                }
+            }
         }
         if (loading) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
