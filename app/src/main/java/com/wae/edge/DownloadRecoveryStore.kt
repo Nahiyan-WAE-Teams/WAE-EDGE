@@ -8,7 +8,8 @@ internal data class PendingModelDownload(
     val repoId: String,
     val path: String,
     val fileName: String,
-    val sha256: String?
+    val sha256: String?,
+    val sizeBytes: Long? = null
 )
 
 internal class DownloadRecoveryStore(context: Context) {
@@ -33,7 +34,8 @@ internal class DownloadRecoveryStore(context: Context) {
                             repoId = repo,
                             path = path,
                             fileName = file,
-                            sha256 = value.optString("sha256").takeIf { it.isNotBlank() && it != "null" }
+                            sha256 = value.optString("sha256").takeIf { it.isNotBlank() && it != "null" },
+                            sizeBytes = value.optLong("sizeBytes", -1L).takeIf { it > 0L }
                         )
                     )
                 }
@@ -50,6 +52,7 @@ internal class DownloadRecoveryStore(context: Context) {
                     .put("path", download.path)
                     .put("file", download.fileName)
                     .put("sha256", download.sha256)
+                    .put("sizeBytes", download.sizeBytes)
             )
         }
         preferences.edit().putString(KEY_PENDING, array.toString()).apply()
