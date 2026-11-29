@@ -156,9 +156,13 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                     if (expectedSize != null) {
                         val availableBytes = StatFs(context.filesDir.absolutePath).availableBytes
                         val reserveBytes = 128L * 1024L * 1024L
-                        if (availableBytes < expectedSize || availableBytes - expectedSize < reserveBytes) {
+                        val existingPartialBytes = File(stagingFolder, "${request.fileName}.part")
+                            .takeIf { it.isFile }?.length()?.coerceAtMost(expectedSize) ?: 0L
+                        val remainingBytes = expectedSize - existingPartialBytes
+                        val requiredBytes = remainingBytes.toDouble() + reserveBytes
+                        if (availableBytes.toDouble() < requiredBytes) {
                             throw IllegalStateException(
-                                "Not enough app storage. Free at least ${formatBytes(expectedSize.toDouble() + reserveBytes - availableBytes)} more before downloading."
+                                "Not enough app storage. Free at least ${formatBytes(requiredBytes - availableBytes)} more before downloading."
                             )
                         }
                     }
