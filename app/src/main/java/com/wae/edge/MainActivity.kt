@@ -73,19 +73,20 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     val preferences = remember(context) { context.getSharedPreferences("wae_edge_preferences", android.content.Context.MODE_PRIVATE) }
     val modelStore = remember(context) { ModelLibraryStore(context) }
     val recoveryStore = remember(context) { DownloadRecoveryStore(context) }
-    val recoveredDownload = remember(context) { recoveryStore.load() }
+    val recoveredDownloads = remember(context) { recoveryStore.load() }
     val secretStore = remember(context) { LocalSecretStore(context) }
     val hubRepository = remember(secretStore) { HuggingFaceRepository(tokenProvider = { secretStore.read("hf_token") }) }
     var importedModels by remember { mutableStateOf(modelStore.load()) }
     var hubQuery by remember { mutableStateOf("") }
     var hubModels by remember { mutableStateOf(emptyList<HubModel>()) }
     var hubFiles by remember { mutableStateOf(emptyList<HubFile>()) }
-    var activeHubModel by remember { mutableStateOf(recoveredDownload?.repoId) }
+    var downloadQueue by remember { mutableStateOf(recoveredDownloads) }
+    var activeHubModel by remember { mutableStateOf(recoveredDownloads.firstOrNull()?.repoId) }
     var hubLoading by remember { mutableStateOf(false) }
     var hubError by remember { mutableStateOf<String?>(null) }
     var downloadProgress by remember { mutableStateOf<ResumableModelDownloader.Progress?>(null) }
     var downloadMessage by remember {
-        mutableStateOf(recoveredDownload?.let { "Interrupted download retained. Reopen this repository and tap Download on the same file to resume." })
+        mutableStateOf(recoveredDownloads.takeIf { it.isNotEmpty() }?.let { "${it.size} download(s) restored. Resume the queue when ready." })
     }
     var downloadJob by remember { mutableStateOf<Job?>(null) }
     var hfToken by remember { mutableStateOf(secretStore.read("hf_token").orEmpty()) }
@@ -106,6 +107,61 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     var maxTokens by remember { mutableIntStateOf(preferences.getInt(initialGenerationKey + "max_tokens", 512)) }
     var contextLength by remember { mutableIntStateOf(preferences.getInt(initialGenerationKey + "context_length", 2048)) }
     val generationKey = selectedModel?.let { "model_${it.hashCode()}_" } ?: "model_default_"
+
+    fun startDownloadQueue() {
+        if (downloadJob?.isActive == true || downloadQueue.isEmpty()) return
+        downloadJob = scope.launch {
+            while (downloadQueue.isNotEmpty()) {
+                val request = downloadQueue.first()
+                activeHubModel = request.repoId
+                downloadMessage = "Downloading ${request.path.substringAfterLast('/')}"
+                downloadProgress = null
+                try {
+                    val repoFolder = File(
+                        File(context.filesDir, "models"),
+                        "hf_${kotlin.math.abs(request.repoId.hashCode().toLong())}"
+                    )
+                    val parentPath = request.path.substringBeforeLast('/', "")
+                    val stagingFolder = if (parentPath.isBlank()) repoFolder else {
+                        File(repoFolder, "dir_${kotlin.math.abs(parentPath.hashCode().toLong())}")
+                    }
+                    val downloader = ResumableModelDownloader(stagingFolder)
+                    val downloaded = downloader.download(
+                        url = hubRepository.downloadUrl(request.repoId, request.path),
+                        fileName = request.fileName,
+                        expectedSha256 = request.sha256,
+                        headers = secretStore.read("hf_token")?.let { token ->
+                            mapOf("Authorization" to "Bearer $token")
+                        } ?: emptyMap()
+                    ) { progress -> downloadProgress = progress }
+                    val entry = ModelEntry(
+                        name = request.path.substringAfterLast('/'),
+                        format = "GGUF · Hugging Face · ${request.repoId}",
+                        uri = downloaded.absolutePath,
+                        sizeBytes = downloaded.length(),
+                        accessible = true
+                    )
+                    importedModels = importedModels.filterNot { it.uri == entry.uri } + entry
+                    modelStore.save(importedModels)
+                    downloadQueue = downloadQueue.drop(1)
+                    recoveryStore.save(downloadQueue)
+                    downloadMessage = "Downloaded ${entry.name} · ${downloadQueue.size} remaining"
+                    snackbarHostState.showSnackbar("Added ${entry.name} to the local library.")
+                } catch (cancelled: CancellationException) {
+                    downloadMessage = "Queue paused. Partial data is retained for resume."
+                    throw cancelled
+                } catch (error: Exception) {
+                    downloadMessage = "Download failed: ${error.message ?: "network error"}. Retry the queue to resume."
+                    break
+                }
+            }
+            if (downloadQueue.isEmpty()) {
+                recoveryStore.save(emptyList())
+                downloadMessage = "Download queue complete."
+            }
+            downloadJob = null
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
