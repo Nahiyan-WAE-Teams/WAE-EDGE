@@ -331,11 +331,13 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                             dark = !dark
                             preferences.edit().putBoolean("dark_theme", dark).apply()
                         })
-                        AnimatedContent(
-                            modifier = Modifier.weight(1f),
-                            targetState = tab,
-                            label = "screen-transition"
-                        ) { current ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            Box(Modifier.fillMaxHeight().widthIn(max = 960.dp).fillMaxWidth()) {
+                                AnimatedContent(
+                                    modifier = Modifier.fillMaxSize(),
+                                    targetState = tab,
+                                    label = "screen-transition"
+                                ) { current ->
                     when (current) {
                         AppTab.Chat -> ChatScreen(
                             prompt = prompt,
@@ -468,7 +470,9 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                                 temperature = 0.7f; topP = 0.9f; topK = 40; repeatPenalty = 1.1f; maxTokens = 512; contextLength = 2048
                                 preferences.edit().putFloat(generationKey + "temperature", 0.7f).putFloat(generationKey + "top_p", 0.9f).putInt(generationKey + "top_k", 40).putFloat(generationKey + "repeat_penalty", 1.1f).putInt(generationKey + "max_tokens", 512).putInt(generationKey + "context_length", 2048).apply()
                             }
-                        )
+                                )
+                            }
+                        }
                     }
                         }
                     }
