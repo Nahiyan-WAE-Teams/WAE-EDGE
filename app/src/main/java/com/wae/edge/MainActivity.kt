@@ -461,7 +461,7 @@ private fun TopBar(dark: Boolean, onThemeToggle: () -> Unit) {
                 Text("WAE edge", fontWeight = FontWeight.Bold, fontSize = 19.sp, letterSpacing = (-0.5).sp)
                 Text(
                     "PRIVATE AI WORKSTATION",
-                    fontSize = 9.sp,
+                    fontSize = 11.sp,
                     letterSpacing = 1.35.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -477,7 +477,7 @@ private fun TopBar(dark: Boolean, onThemeToggle: () -> Unit) {
                 ) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFE5A64B)))
                     Spacer(Modifier.width(7.dp))
-                    Text("ENGINE OFFLINE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("ENGINE OFFLINE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             IconButton(onClick = onThemeToggle) {
@@ -500,7 +500,7 @@ private fun ScreenHeading(kicker: String, title: String, subtitle: String? = nul
             Text(
                 kicker.uppercase(),
                 color = MaterialTheme.colorScheme.primary,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.35.sp
             )
@@ -545,9 +545,9 @@ private fun ChatScreen(
                             modifier = Modifier.size(17.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("INFERENCE STATUS", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("INFERENCE STATUS", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Spacer(Modifier.weight(1f))
-                        Text("NOT CONNECTED", color = Color(0xFFFFB85C), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("NOT CONNECTED", color = Color(0xFFFFB85C), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(12.dp))
                     Text("Your workspace is ready.", fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.25).sp)
@@ -573,7 +573,7 @@ private fun ChatScreen(
             Spacer(Modifier.height(20.dp))
             Text(
                 "WORKSTATION",
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 letterSpacing = 1.4.sp
@@ -586,14 +586,14 @@ private fun ChatScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "TARGET DEVICE",
-                    fontSize = 9.sp,
+                    fontSize = 11.sp,
                     letterSpacing = 1.1.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     "DEVICE PROFILE DETECTED",
-                    fontSize = 9.sp,
+                    fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -741,10 +741,10 @@ private fun ModelsScreen(
                 .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
         ) {
             Column(Modifier.padding(13.dp)) {
-                Text("DEVICE PROFILE READY", fontSize = 9.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("DEVICE PROFILE READY", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Spacer(Modifier.height(4.dp))
                 Text("${deviceProfile.manufacturer} ${deviceProfile.model}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("${deviceProfile.totalRamGb.toInt()} GB RAM · ${deviceProfile.cpuCores} CPU cores · Android ${deviceProfile.androidVersion}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${deviceProfile.totalRamGb.toInt()} GB RAM · ${deviceProfile.cpuCores} CPU cores · Android ${deviceProfile.androidVersion}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         TabRow(selectedTabIndex = selectedTab, modifier = Modifier.padding(horizontal = 20.dp)) {
@@ -756,7 +756,7 @@ private fun ModelsScreen(
                 Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("IMPORTED MODELS", fontSize = 10.sp, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text("IMPORTED MODELS", fontSize = 11.sp, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 Button(onClick = onImport, shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))
@@ -796,17 +796,17 @@ private fun ModelsScreen(
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(model.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(if (model.accessible) model.format else "Source permission unavailable", fontSize = 10.sp, color = if (model.accessible) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFD65B5B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(if (model.accessible) model.format else "Source permission unavailable", fontSize = 11.sp, color = if (model.accessible) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFD65B5B), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
                                         RecommendationChip(ModelCompatibility.assess(model.sizeBytes, deviceProfile).level)
-                                        Text(model.sizeBytes?.asGb() ?: "Size unknown", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(model.sizeBytes?.asGb() ?: "Size unknown", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                                 Text(
                                     ModelCompatibility.assess(model.sizeBytes, deviceProfile).reason,
                                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -886,7 +886,7 @@ private fun HubDiscoveryScreen(
             "Public Hub catalogue · ranked by downloads · device compatibility never filters results",
             modifier = Modifier.padding(horizontal = 20.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp
+            fontSize = 11.sp
         )
         if (downloadMessage != null || queuedDownloadCount > 0) {
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
@@ -894,7 +894,7 @@ private fun HubDiscoveryScreen(
                     if (downloadMessage != null) Text(downloadMessage, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     if (queuedDownloadCount > 0) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("$queuedDownloadCount file(s) queued or active", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            Text("$queuedDownloadCount file(s) queued or active", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                             TextButton(onClick = onResumeDownloadQueue) { Text("Start / resume") }
                         }
                     }
@@ -903,7 +903,7 @@ private fun HubDiscoveryScreen(
                         LinearProgressIndicator(progress = { progress.fraction ?: 0f }, modifier = Modifier.fillMaxWidth())
                         Text(
                             "${progress.downloadedBytes.asGb()} / ${progress.totalBytes?.asGb() ?: "Unknown"} · attempt ${progress.attempt}",
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         TextButton(onClick = onCancelDownload) { Text("Pause download") }
@@ -923,7 +923,7 @@ private fun HubDiscoveryScreen(
                 Text(activeModel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
             if (files.isEmpty() && !loading && error == null) {
-                Text("Loading GGUF files…", modifier = Modifier.padding(20.dp), fontSize = 12.sp)
+                Text("No GGUF files are available in this repository.", modifier = Modifier.padding(20.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(files, key = { it.path }) { file ->
@@ -936,18 +936,35 @@ private fun HubDiscoveryScreen(
                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(file.displayName, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(file.sizeBytes?.asGb() ?: "Size unknown", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(file.sizeBytes?.asGb() ?: "Size unknown", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 RecommendationChip(assessment.level)
-                                Text(assessment.reason, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(assessment.reason, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             Button(onClick = { onDownload(file) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
                                 Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Queue", fontSize = 10.sp)
+                                Text("Queue", fontSize = 11.sp)
                             }
                         }
                     }
                 }
+            }
+        } else if (models.isEmpty() && !loading && error == null) {
+            Column(
+                Modifier.fillMaxWidth().weight(1f).padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(Icons.Rounded.SearchOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(38.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("No repositories to show", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    if (query.isBlank()) "Search Hugging Face for a model family or repository name." else "Try a broader model name or a different search term.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
             }
         } else {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -960,9 +977,9 @@ private fun HubDiscoveryScreen(
                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(model.id, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text("${model.downloads} downloads · ${model.likes} likes", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(model.pipeline ?: "Model repository", fontSize = 9.sp, color = MaterialTheme.colorScheme.primary)
-                                if (model.gated) Text("Gated repository · access approval may be required", fontSize = 9.sp, color = Color(0xFFE0A43B))
+                                Text("${model.downloads} downloads · ${model.likes} likes", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(model.pipeline ?: "Model repository", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                                if (model.gated) Text("Gated repository · access approval may be required", fontSize = 11.sp, color = Color(0xFFE0A43B))
                             }
                             TextButton(onClick = { onOpenModel(model.id) }) { Text("GGUF files") }
                         }
@@ -982,7 +999,7 @@ private fun RecommendationChip(level: RecommendationLevel) {
         RecommendationLevel.UNKNOWN -> "UNKNOWN" to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Surface(color = tint.copy(alpha = 0.14f), shape = RoundedCornerShape(7.dp)) {
-        Text(label, modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp), color = tint, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        Text(label, modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp), color = tint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -999,7 +1016,7 @@ private fun RuntimeScreen(device: DeviceProfile) {
                     Text(
                         "TARGET HARDWARE",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         letterSpacing = 1.2.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1019,7 +1036,7 @@ private fun RuntimeScreen(device: DeviceProfile) {
             }
             Text(
                 "RESOURCE MONITOR",
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 letterSpacing = 1.2.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Bold
@@ -1051,7 +1068,7 @@ private fun RuntimeRow(label: String, value: String) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Text(value, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        Text(value, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -1059,10 +1076,10 @@ private fun RuntimeRow(label: String, value: String) {
 private fun MetricCard(title: String, value: String, detail: String, modifier: Modifier) {
     Surface(modifier, color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(14.dp)) {
-            Text(title, fontSize = 10.sp, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, fontSize = 11.sp, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
             Text(value, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text(detail, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(detail, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -1089,7 +1106,7 @@ private fun SettingsScreen(
                 Column(Modifier.padding(16.dp)) {
                     Text(
                         "APPEARANCE",
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.2.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1114,7 +1131,7 @@ private fun SettingsScreen(
             )
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("HUGGING FACE ACCESS", fontSize = 10.sp, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("HUGGING FACE ACCESS", fontSize = 11.sp, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Text("Optional access token", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(
@@ -1125,7 +1142,7 @@ private fun SettingsScreen(
                         visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                         placeholder = { Text("hf_…") }
                     )
-                    Text("Used only for Hugging Face API and model-file access. Encrypted with Android Keystore on this device.", fontSize = 10.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Used only for Hugging Face API and model-file access. Encrypted with Android Keystore on this device.", fontSize = 11.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = onSaveHfToken) { Text(if (hfToken.isBlank()) "Remove saved token" else "Save token securely") }
                 }
@@ -1151,7 +1168,7 @@ private fun GenerationSettingsCard(
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("MODEL GENERATION", fontSize = 10.sp, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("MODEL GENERATION", fontSize = 11.sp, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     Text("Sampling and output controls", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
                 TextButton(onClick = onReset) { Text("Reset") }
@@ -1166,7 +1183,7 @@ private fun GenerationSettingsCard(
             SettingSlider("Context length", contextLength.toString(), contextLength.toFloat(), 512f..8192f, { onContextLengthChange(it.toInt()) }, "Prompt plus conversation context. Larger values use more memory.")
             Spacer(Modifier.height(8.dp))
             Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(10.dp)) {
-                Text("Saved on this device. These settings will be passed to the inference engine once it is integrated.", Modifier.padding(11.dp), fontSize = 10.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Saved on this device. These settings will be passed to the inference engine once it is integrated.", Modifier.padding(11.dp), fontSize = 11.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -1183,7 +1200,7 @@ private fun SettingSlider(
             Text(valueLabel, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
         Slider(value = value, onValueChange = onValueChange, valueRange = range)
-        Text(help, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 14.sp)
+        Text(help, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 14.sp)
     }
 }
 
@@ -1195,7 +1212,7 @@ private fun SettingsCard(group: String, title: String, detail: String) {
         modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
     ) {
         Column(Modifier.fillMaxWidth().padding(17.dp)) {
-            Text(group, fontSize = 10.sp, letterSpacing = 1.25.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Text(group, fontSize = 11.sp, letterSpacing = 1.25.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(7.dp))
             Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(3.dp))
