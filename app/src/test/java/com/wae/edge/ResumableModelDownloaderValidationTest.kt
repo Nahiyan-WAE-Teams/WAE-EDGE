@@ -6,35 +6,41 @@ import java.io.File
 
 class ResumableModelDownloaderValidationTest {
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsInsecureDownloadUrlsBeforeCreatingStagingFiles() = runBlocking {
-        val staging = File("build/test-download-insecure")
-        staging.deleteRecursively()
+    fun rejectsInsecureDownloadUrlsBeforeCreatingStagingFiles() {
+        runBlocking {
+            val staging = File("build/test-download-insecure")
+            staging.deleteRecursively()
 
-        ResumableModelDownloader(staging).download(
-            url = "http://example.invalid/model.gguf",
-            fileName = "model.gguf"
-        )
+            ResumableModelDownloader(staging).download(
+                url = "http://example.invalid/model.gguf",
+                fileName = "model.gguf"
+            )
+        }
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsPathTraversalInDownloadFilename() = runBlocking {
-        val staging = File("build/test-download-traversal")
-        staging.deleteRecursively()
+    fun rejectsPathTraversalInDownloadFilename() {
+        runBlocking {
+            val staging = File("build/test-download-traversal")
+            staging.deleteRecursively()
 
-        ResumableModelDownloader(staging).download(
-            url = "https://example.invalid/model.gguf",
-            fileName = "../model.gguf"
-        )
+            ResumableModelDownloader(staging).download(
+                url = "https://example.invalid/model.gguf",
+                fileName = "../model.gguf"
+            )
+        }
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsFilenameWithWhitespace() = runBlocking {
-        val staging = File("build/test-download-whitespace")
-        staging.deleteRecursively()
+    fun rejectsFilenameWithWhitespace() {
+        runBlocking {
+            val staging = File("build/test-download-whitespace")
+            staging.deleteRecursively()
 
-        ResumableModelDownloader(staging).download(
-            url = "https://example.invalid/model file.gguf",
-            fileName = "model file.gguf"
-        )
+            ResumableModelDownloader(staging).download(
+                url = "https://example.invalid/model file.gguf",
+                fileName = "model file.gguf"
+            )
+        }
     }
 }
