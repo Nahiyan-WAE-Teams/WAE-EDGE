@@ -42,8 +42,8 @@ class ResumableModelDownloader(
         require(url.startsWith("https://", ignoreCase = true)) { "Model downloads must use HTTPS." }
         require(fileName.matches(Regex("[A-Za-z0-9._-]{1,180}"))) { "Invalid model filename." }
         stagingDirectory.mkdirs()
-        val part = File(stagingDirectory, "$" + "{fileName}.part")
-        val metadata = File(stagingDirectory, "$" + "{fileName}.download")
+        val part = File(stagingDirectory, "${fileName}.part")
+        val metadata = File(stagingDirectory, "${fileName}.download")
         val target = File(stagingDirectory, fileName)
         val saved = Properties().apply {
             if (metadata.isFile) metadata.inputStream().use { load(it) }
@@ -69,7 +69,7 @@ class ResumableModelDownloader(
                     requestMethod = "GET"
                     setRequestProperty("Accept-Encoding", "identity")
                     if (offset > 0L) {
-                        setRequestProperty("Range", "bytes=$" + "{offset}-")
+                        setRequestProperty("Range", "bytes=${offset}-")
                         if (!oldEtag.isNullOrBlank()) setRequestProperty("If-Range", oldEtag)
                     }
                 }
@@ -93,7 +93,7 @@ class ResumableModelDownloader(
                     val responseEtag = connection.getHeaderField("ETag")
                     val contentRange = connection.getHeaderField("Content-Range")
                     val append = offset > 0L && code == HttpURLConnection.HTTP_PARTIAL &&
-                        contentRange?.startsWith("bytes $" + "$" + "{offset}-", ignoreCase = true) == true
+                        contentRange?.startsWith("bytes ${offset}-", ignoreCase = true) == true
                     if (offset > 0L && !append) {
                         part.delete()
                         saved.remove("etag")
@@ -126,7 +126,7 @@ class ResumableModelDownloader(
                     }
                     val expectedTotal = saved.getProperty("total")?.toLongOrNull()
                     if (expectedTotal != null && part.length() != expectedTotal) {
-                        throw IOException("Transfer incomplete ($" + "{part.length()} of $" + "$" + "{expectedTotal} bytes).")
+                        throw IOException("Transfer incomplete (${part.length()} of ${expectedTotal} bytes).")
                     }
                     onProgress(Progress(part.length(), expectedTotal, attempt, append))
                     verifyAndPromote(part, target, metadata, expectedSha256)
@@ -141,7 +141,7 @@ class ResumableModelDownloader(
                 if (attempt < maxAttempts) delay((1_000L shl (attempt - 1)).coerceAtMost(16_000L))
             }
         }
-        throw IOException("Download paused after $" + "$" + "{maxAttempts} attempts. Partial data was retained for resume.", lastError)
+        throw IOException("Download paused after ${maxAttempts} attempts. Partial data was retained for resume.", lastError)
     }
 
     private fun persist(file: File, properties: Properties) {
