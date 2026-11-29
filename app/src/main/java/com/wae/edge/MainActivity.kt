@@ -96,7 +96,7 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                 return@let
             }
             if (importedModels.any { model -> model.uri == it.toString() }) {
-                coroutineScope.launch {
+                scope.launch {
                     snackbarHostState.showSnackbar("This model is already in your library.")
                 }
                 return@let
@@ -368,7 +368,7 @@ private fun ChatScreen(
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "SNAPDRAGON 662 · ADRENO 610",
+                    "DEVICE PROFILE DETECTED",
                     fontSize = 9.sp,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold
