@@ -87,7 +87,7 @@ internal class HuggingFaceRepository(
     }
 
     fun downloadUrl(modelId: String, path: String, revision: String = "main"): String {
-        require(modelId.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"))) {
+        require(isValidModelId(modelId)) {
             "Invalid Hugging Face model ID."
         }
         val encodedPath = path.split('/').joinToString("/") { encode(it) }
