@@ -48,6 +48,13 @@ class ModelCompatibilityTest {
         assertEquals(RecommendationLevel.UNKNOWN, result.level)
         assertNull(result.estimatedWorkingSetBytes)
     }
+
+    @Test
+    fun extremelyLargeModelSizeDoesNotOverflowIntoRecommended() {
+        val result = ModelCompatibility.assess(Long.MAX_VALUE, sixGbDevice)
+        assertEquals(RecommendationLevel.NOT_RECOMMENDED, result.level)
+        assertEquals(Long.MAX_VALUE, result.estimatedWorkingSetBytes)
+    }
 }
 
 class HuggingFaceRepositoryTest {
