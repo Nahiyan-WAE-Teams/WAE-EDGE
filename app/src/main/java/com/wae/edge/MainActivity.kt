@@ -108,6 +108,20 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     var contextLength by remember { mutableIntStateOf(preferences.getInt(initialGenerationKey + "context_length", 2048)) }
     val generationKey = selectedModel?.let { "model_${it.hashCode()}_" } ?: "model_default_"
 
+    LaunchedEffect(tab) {
+        if (tab == AppTab.Models) {
+            val snapshot = importedModels
+            val refreshed = withContext(Dispatchers.IO) {
+                snapshot.map { model -> model.copy(accessible = modelStore.isAccessible(model.uri)) }
+            }
+            importedModels = refreshed
+            if (selectedModel != null && refreshed.none { it.uri == selectedModel && it.accessible }) {
+                selectedModel = null
+                preferences.edit().remove("selected_model").apply()
+            }
+        }
+    }
+
     fun startDownloadQueue() {
         if (downloadJob?.isActive == true || downloadQueue.isEmpty()) return
         downloadJob = scope.launch {
