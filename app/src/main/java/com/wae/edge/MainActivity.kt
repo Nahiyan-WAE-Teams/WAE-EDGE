@@ -282,14 +282,22 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                                 if (downloadJob?.isActive != true) {
                                     val modelId = activeHubModel
                                     if (modelId != null) {
-                                        val safeName = "hf_${(modelId + file.path).hashCode().toLong().let { kotlin.math.abs(it) }}_${file.displayName.replace(Regex("[^A-Za-z0-9._-]"), "_")}".take(175)
+                                        val repoFolder = File(
+                                            File(context.filesDir, "models"),
+                                            "hf_${kotlin.math.abs(modelId.hashCode().toLong())}"
+                                        )
+                                        val parentPath = file.path.substringBeforeLast('/', "")
+                                        val stagingFolder = if (parentPath.isBlank()) repoFolder else {
+                                            File(repoFolder, "dir_${kotlin.math.abs(parentPath.hashCode().toLong())}")
+                                        }
+                                        val safeName = file.displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(175)
                                         val destinationName = if (safeName.endsWith(".gguf", true)) safeName else "$safeName.gguf"
                                         recoveryStore.save(PendingModelDownload(modelId, file.path, destinationName, file.lfsSha256))
                                         downloadMessage = "Starting ${file.displayName}"
                                         downloadProgress = null
                                         downloadJob = scope.launch {
                                             try {
-                                                val downloader = ResumableModelDownloader(File(context.filesDir, "models"))
+                                                val downloader = ResumableModelDownloader(stagingFolder)
                                                 val downloaded = downloader.download(
                                                     url = hubRepository.downloadUrl(modelId, file.path),
                                                     fileName = destinationName,
