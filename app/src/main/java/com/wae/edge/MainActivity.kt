@@ -14,6 +14,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -65,6 +67,16 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     var tab by remember { mutableStateOf(AppTab.Chat) }
     var prompt by remember { mutableStateOf("") }
     var importedModels by remember { mutableStateOf(emptyList<ModelEntry>()) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val preferences = remember(context) { context.getSharedPreferences("wae_edge_preferences", android.content.Context.MODE_PRIVATE) }
+    var selectedModel by remember { mutableStateOf(preferences.getString("selected_model", null)) }
+    var temperature by remember { mutableFloatStateOf(preferences.getFloat("temperature", 0.7f)) }
+    var topP by remember { mutableFloatStateOf(preferences.getFloat("top_p", 0.9f)) }
+    var topK by remember { mutableIntStateOf(preferences.getInt("top_k", 40)) }
+    var repeatPenalty by remember { mutableFloatStateOf(preferences.getFloat("repeat_penalty", 1.1f)) }
+    var maxTokens by remember { mutableIntStateOf(preferences.getInt("max_tokens", 512)) }
+    var contextLength by remember { mutableIntStateOf(preferences.getInt("context_length", 2048)) }
 
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -78,7 +90,7 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                 it.lastPathSegment?.substringAfterLast('/') ?: "Imported GGUF model"
             }
             if (!displayName.lowercase().endsWith(".gguf")) {
-                coroutineScope.launch {
+                scope.launch {
                     snackbarHostState.showSnackbar("Choose a GGUF model file (.gguf).")
                 }
                 return@let
@@ -138,6 +150,7 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     MaterialTheme(colorScheme = colors) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
@@ -169,24 +182,39 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                 }
             }
         ) { insets ->
-            Column(Modifier.fillMaxSize().padding(insets)) {
+            Column(Modifier.fillMaxSize().padding(insets).imePadding()) {
                 TopBar(dark = dark, onThemeToggle = { dark = !dark })
                 AnimatedContent(targetState = tab, label = "screen-transition") { current ->
                     when (current) {
                         AppTab.Chat -> ChatScreen(
                             prompt = prompt,
                             onPromptChange = { prompt = it },
-                            onOpenModels = { tab = AppTab.Models }
+                            onOpenModels = { tab = AppTab.Models },
+                            onSendPrompt = { scope.launch { snackbarHostState.showSnackbar("Inference engine is not connected yet. Your draft is preserved.") } }
                         )
                         AppTab.Models -> ModelsScreen(
                             models = importedModels,
                             deviceProfile = deviceProfile,
-                            onImport = { picker.launch(arrayOf("*/*")) }
+                            onImport = { picker.launch(arrayOf("*/*")) },
+                            selectedModel = selectedModel,
+                            onSelectModel = { uri -> selectedModel = uri; preferences.edit().putString("selected_model", uri).apply() },
+                            onNotify = { message -> scope.launch { snackbarHostState.showSnackbar(message) } }
                         )
                         AppTab.Runtime -> RuntimeScreen(deviceProfile)
                         AppTab.Settings -> SettingsScreen(
                             dark = dark,
-                            onThemeChange = { dark = it }
+                            onThemeChange = { dark = it },
+                            selectedModelName = importedModels.firstOrNull { it.uri == selectedModel }?.name ?: "No model selected",
+                            temperature = temperature, onTemperatureChange = { temperature = it; preferences.edit().putFloat("temperature", it).apply() },
+                            topP = topP, onTopPChange = { topP = it; preferences.edit().putFloat("top_p", it).apply() },
+                            topK = topK, onTopKChange = { topK = it; preferences.edit().putInt("top_k", it).apply() },
+                            repeatPenalty = repeatPenalty, onRepeatPenaltyChange = { repeatPenalty = it; preferences.edit().putFloat("repeat_penalty", it).apply() },
+                            maxTokens = maxTokens, onMaxTokensChange = { maxTokens = it; preferences.edit().putInt("max_tokens", it).apply() },
+                            contextLength = contextLength, onContextLengthChange = { contextLength = it; preferences.edit().putInt("context_length", it).apply() },
+                            onResetGeneration = {
+                                temperature = 0.7f; topP = 0.9f; topK = 40; repeatPenalty = 1.1f; maxTokens = 512; contextLength = 2048
+                                preferences.edit().putFloat("temperature", 0.7f).putFloat("top_p", 0.9f).putInt("top_k", 40).putFloat("repeat_penalty", 1.1f).putInt("max_tokens", 512).putInt("context_length", 2048).apply()
+                            }
                         )
                     }
                 }
@@ -267,7 +295,8 @@ private fun ScreenHeading(kicker: String, title: String, subtitle: String? = nul
 private fun ChatScreen(
     prompt: String,
     onPromptChange: (String) -> Unit,
-    onOpenModels: () -> Unit
+    onOpenModels: () -> Unit,
+    onSendPrompt: () -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
         ScreenHeading(
@@ -373,8 +402,8 @@ private fun ChatScreen(
                     }
                 )
                 IconButton(
-                    onClick = {},
-                    enabled = false,
+                    onClick = onSendPrompt,
+                    enabled = prompt.isNotBlank(),
                     modifier = Modifier.clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
                 ) {
@@ -419,7 +448,10 @@ private fun QuickAction(
 private fun ModelsScreen(
     models: List<ModelEntry>,
     deviceProfile: DeviceProfile,
-    onImport: () -> Unit
+    onImport: () -> Unit,
+    selectedModel: String?,
+    onSelectModel: (String) -> Unit,
+    onNotify: (String) -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
         ScreenHeading("MODEL DISCOVERY", "Model library", "Recommendations are calculated from this device's detected hardware.")
@@ -500,6 +532,16 @@ private fun ModelsScreen(
                                 Text(assessment.reason, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.End) {
+                            if (selectedModel == model.uri) {
+                                Text("SELECTED FOR CHAT", color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            } else {
+                                TextButton(onClick = {
+                                    model.uri?.let(onSelectModel)
+                                    onNotify("Selected " + model.name + ". Generation settings apply to this model.")
+                                }) { Text("Use this model") }
+                            }
+                        }
                     }
                 }
             }
@@ -526,7 +568,7 @@ private fun RuntimeScreen(device: DeviceProfile) {
     Column(Modifier.fillMaxSize()) {
         ScreenHeading("DEVICE TELEMETRY", "Runtime", "Backend status and measured performance.")
         Column(
-            Modifier.padding(horizontal = 20.dp),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp)) {
@@ -603,10 +645,20 @@ private fun MetricCard(title: String, value: String, detail: String, modifier: M
 }
 
 @Composable
-private fun SettingsScreen(dark: Boolean, onThemeChange: (Boolean) -> Unit) {
+private fun SettingsScreen(
+    dark: Boolean, onThemeChange: (Boolean) -> Unit,
+    selectedModelName: String,
+    temperature: Float, onTemperatureChange: (Float) -> Unit,
+    topP: Float, onTopPChange: (Float) -> Unit,
+    topK: Int, onTopKChange: (Int) -> Unit,
+    repeatPenalty: Float, onRepeatPenaltyChange: (Float) -> Unit,
+    maxTokens: Int, onMaxTokensChange: (Int) -> Unit,
+    contextLength: Int, onContextLengthChange: (Int) -> Unit,
+    onResetGeneration: () -> Unit
+) {
     Column(Modifier.fillMaxSize()) {
         ScreenHeading("PREFERENCES", "Settings", "Configure the workstation.")
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
@@ -629,10 +681,65 @@ private fun SettingsScreen(dark: Boolean, onThemeChange: (Boolean) -> Unit) {
                 }
             }
             SettingsCard("INFERENCE", "Runtime backend", "llama.cpp · Vulkan / CPU")
-            SettingsCard("MODEL DEFAULTS", "Context length", "Conservative defaults for 6 GB RAM")
+            GenerationSettingsCard(
+                selectedModelName, temperature, onTemperatureChange, topP, onTopPChange,
+                topK, onTopKChange, repeatPenalty, onRepeatPenaltyChange,
+                maxTokens, onMaxTokensChange, contextLength, onContextLengthChange, onResetGeneration
+            )
             SettingsCard("PRIVACY", "Local-first storage", "No cloud inference configured")
             SettingsCard("ABOUT", "WAE edge", "Version 0.1.0 · Development build")
         }
+    }
+}
+
+@Composable
+private fun GenerationSettingsCard(
+    modelName: String,
+    temperature: Float, onTemperatureChange: (Float) -> Unit,
+    topP: Float, onTopPChange: (Float) -> Unit,
+    topK: Int, onTopKChange: (Int) -> Unit,
+    repeatPenalty: Float, onRepeatPenaltyChange: (Float) -> Unit,
+    maxTokens: Int, onMaxTokensChange: (Int) -> Unit,
+    contextLength: Int, onContextLengthChange: (Int) -> Unit,
+    onReset: () -> Unit
+) {
+    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("MODEL GENERATION", fontSize = 10.sp, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("Sampling and output controls", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+                TextButton(onClick = onReset) { Text("Reset") }
+            }
+            Text("Applies to: $modelName", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            SettingSlider("Temperature", "%.2f".format(temperature), temperature, 0f..2f, onTemperatureChange, "Lower is more deterministic. Higher increases variation.")
+            SettingSlider("Top-p", "%.2f".format(topP), topP, 0.05f..1f, onTopPChange, "Nucleus sampling threshold.")
+            SettingSlider("Repeat penalty", "%.2f".format(repeatPenalty), repeatPenalty, 1f..2f, onRepeatPenaltyChange, "Discourages repetitive output.")
+            SettingSlider("Top-k", topK.toString(), topK.toFloat(), 1f..100f, { onTopKChange(it.toInt()) }, "Limits sampling to the top K tokens.")
+            SettingSlider("Maximum output tokens", maxTokens.toString(), maxTokens.toFloat(), 64f..2048f, { onMaxTokensChange(it.toInt()) }, "Upper limit for each generated response.")
+            SettingSlider("Context length", contextLength.toString(), contextLength.toFloat(), 512f..8192f, { onContextLengthChange(it.toInt()) }, "Prompt plus conversation context. Larger values use more memory.")
+            Spacer(Modifier.height(8.dp))
+            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(10.dp)) {
+                Text("Saved on this device. These settings will be passed to the inference engine once it is integrated.", Modifier.padding(11.dp), fontSize = 10.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingSlider(
+    label: String, valueLabel: String, value: Float,
+    range: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit, help: String
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(valueLabel, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        }
+        Slider(value = value, onValueChange = onValueChange, valueRange = range)
+        Text(help, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 14.sp)
     }
 }
 
