@@ -91,7 +91,10 @@ object ModelCompatibility {
             )
         }
 
-        val estimatedWorkingSet = (modelBytes * 1.25).toLong() + 512L * 1024L * 1024L
+        val runtimeOverheadBytes = 512L * 1024L * 1024L
+        val estimatedWorkingSet = (
+            modelBytes.toDouble() * 1.25 + runtimeOverheadBytes.toDouble()
+        ).coerceAtMost(Long.MAX_VALUE.toDouble()).toLong()
         val conservativeBudget = (device.totalRamBytes * 0.45).toLong()
         val tightBudget = (device.totalRamBytes * 0.65).toLong()
         return when {
