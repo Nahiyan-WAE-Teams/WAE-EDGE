@@ -71,12 +71,14 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     val scope = rememberCoroutineScope()
     val preferences = remember(context) { context.getSharedPreferences("wae_edge_preferences", android.content.Context.MODE_PRIVATE) }
     var selectedModel by remember { mutableStateOf(preferences.getString("selected_model", null)) }
-    var temperature by remember { mutableFloatStateOf(preferences.getFloat("temperature", 0.7f)) }
-    var topP by remember { mutableFloatStateOf(preferences.getFloat("top_p", 0.9f)) }
-    var topK by remember { mutableIntStateOf(preferences.getInt("top_k", 40)) }
-    var repeatPenalty by remember { mutableFloatStateOf(preferences.getFloat("repeat_penalty", 1.1f)) }
-    var maxTokens by remember { mutableIntStateOf(preferences.getInt("max_tokens", 512)) }
-    var contextLength by remember { mutableIntStateOf(preferences.getInt("context_length", 2048)) }
+    val initialGenerationKey = selectedModel?.let { "model_${it.hashCode()}_" } ?: "model_default_"
+    var temperature by remember { mutableFloatStateOf(preferences.getFloat(initialGenerationKey + "temperature", 0.7f)) }
+    var topP by remember { mutableFloatStateOf(preferences.getFloat(initialGenerationKey + "top_p", 0.9f)) }
+    var topK by remember { mutableIntStateOf(preferences.getInt(initialGenerationKey + "top_k", 40)) }
+    var repeatPenalty by remember { mutableFloatStateOf(preferences.getFloat(initialGenerationKey + "repeat_penalty", 1.1f)) }
+    var maxTokens by remember { mutableIntStateOf(preferences.getInt(initialGenerationKey + "max_tokens", 512)) }
+    var contextLength by remember { mutableIntStateOf(preferences.getInt(initialGenerationKey + "context_length", 2048)) }
+    val generationKey = selectedModel?.let { "model_${it.hashCode()}_" } ?: "model_default_"
 
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -197,7 +199,17 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                             deviceProfile = deviceProfile,
                             onImport = { picker.launch(arrayOf("*/*")) },
                             selectedModel = selectedModel,
-                            onSelectModel = { uri -> selectedModel = uri; preferences.edit().putString("selected_model", uri).apply() },
+                            onSelectModel = { uri ->
+                                selectedModel = uri
+                                preferences.edit().putString("selected_model", uri).apply()
+                                val key = "model_${uri.hashCode()}_"
+                                temperature = preferences.getFloat(key + "temperature", 0.7f)
+                                topP = preferences.getFloat(key + "top_p", 0.9f)
+                                topK = preferences.getInt(key + "top_k", 40)
+                                repeatPenalty = preferences.getFloat(key + "repeat_penalty", 1.1f)
+                                maxTokens = preferences.getInt(key + "max_tokens", 512)
+                                contextLength = preferences.getInt(key + "context_length", 2048)
+                            },
                             onNotify = { message -> scope.launch { snackbarHostState.showSnackbar(message) } }
                         )
                         AppTab.Runtime -> RuntimeScreen(deviceProfile)
@@ -205,15 +217,15 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                             dark = dark,
                             onThemeChange = { dark = it },
                             selectedModelName = importedModels.firstOrNull { it.uri == selectedModel }?.name ?: "No model selected",
-                            temperature = temperature, onTemperatureChange = { temperature = it; preferences.edit().putFloat("temperature", it).apply() },
-                            topP = topP, onTopPChange = { topP = it; preferences.edit().putFloat("top_p", it).apply() },
-                            topK = topK, onTopKChange = { topK = it; preferences.edit().putInt("top_k", it).apply() },
-                            repeatPenalty = repeatPenalty, onRepeatPenaltyChange = { repeatPenalty = it; preferences.edit().putFloat("repeat_penalty", it).apply() },
-                            maxTokens = maxTokens, onMaxTokensChange = { maxTokens = it; preferences.edit().putInt("max_tokens", it).apply() },
-                            contextLength = contextLength, onContextLengthChange = { contextLength = it; preferences.edit().putInt("context_length", it).apply() },
+                            temperature = temperature, onTemperatureChange = { temperature = it; preferences.edit().putFloat(generationKey + "temperature", it).apply() },
+                            topP = topP, onTopPChange = { topP = it; preferences.edit().putFloat(generationKey + "top_p", it).apply() },
+                            topK = topK, onTopKChange = { topK = it; preferences.edit().putInt(generationKey + "top_k", it).apply() },
+                            repeatPenalty = repeatPenalty, onRepeatPenaltyChange = { repeatPenalty = it; preferences.edit().putFloat(generationKey + "repeat_penalty", it).apply() },
+                            maxTokens = maxTokens, onMaxTokensChange = { maxTokens = it; preferences.edit().putInt(generationKey + "max_tokens", it).apply() },
+                            contextLength = contextLength, onContextLengthChange = { contextLength = it; preferences.edit().putInt(generationKey + "context_length", it).apply() },
                             onResetGeneration = {
                                 temperature = 0.7f; topP = 0.9f; topK = 40; repeatPenalty = 1.1f; maxTokens = 512; contextLength = 2048
-                                preferences.edit().putFloat("temperature", 0.7f).putFloat("top_p", 0.9f).putInt("top_k", 40).putFloat("repeat_penalty", 1.1f).putInt("max_tokens", 512).putInt("context_length", 2048).apply()
+                                preferences.edit().putFloat(generationKey + "temperature", 0.7f).putFloat(generationKey + "top_p", 0.9f).putInt(generationKey + "top_k", 40).putFloat(generationKey + "repeat_penalty", 1.1f).putInt(generationKey + "max_tokens", 512).putInt(generationKey + "context_length", 2048).apply()
                             }
                         )
                     }
@@ -504,6 +516,7 @@ private fun ModelsScreen(
             }
         } else {
             LazyColumn(
+                modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
