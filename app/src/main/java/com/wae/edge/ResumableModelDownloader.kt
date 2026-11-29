@@ -37,6 +37,7 @@ class ResumableModelDownloader(
         url: String,
         fileName: String,
         expectedSha256: String? = null,
+        headers: Map<String, String> = emptyMap(),
         onProgress: (Progress) -> Unit = {}
     ): File = withContext(Dispatchers.IO) {
         require(url.startsWith("https://", ignoreCase = true)) { "Model downloads must use HTTPS." }
@@ -70,17 +71,7 @@ class ResumableModelDownloader(
                     saved.remove("total")
                     offset = 0L
                 }
-                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = connectTimeoutMs
-                    readTimeout = readTimeoutMs
-                    instanceFollowRedirects = true
-                    requestMethod = "GET"
-                    setRequestProperty("Accept-Encoding", "identity")
-                    if (offset > 0L) {
-                        setRequestProperty("Range", "bytes=${offset}-")
-                        setRequestProperty("If-Range", validator!!)
-                    }
-                }
+                val connection = openDownloadConnection(url, offset, validator, headers)
                 try {
                     val code = connection.responseCode
                     if (code == 416) {
@@ -166,6 +157,46 @@ class ResumableModelDownloader(
             }
         }
         throw IOException("Download paused after ${maxAttempts} attempts. Partial data was retained for resume.", lastError)
+    }
+
+    private fun openDownloadConnection(
+        address: String,
+        offset: Long,
+        validator: String?,
+        headers: Map<String, String>
+    ): HttpURLConnection {
+        val origin = URL(address)
+        var current = origin
+        repeat(6) {
+            if (!current.protocol.equals("https", ignoreCase = true)) {
+                throw IOException("Insecure download redirect blocked.")
+            }
+            val connection = (current.openConnection() as HttpURLConnection).apply {
+                connectTimeout = connectTimeoutMs
+                readTimeout = readTimeoutMs
+                instanceFollowRedirects = false
+                requestMethod = "GET"
+                setRequestProperty("Accept-Encoding", "identity")
+                if (offset > 0L) {
+                    setRequestProperty("Range", "bytes=${offset}-")
+                    if (!validator.isNullOrBlank()) setRequestProperty("If-Range", validator)
+                }
+                // Never forward credentials to a CDN or unrelated redirect host.
+                if (current.host.equals(origin.host, ignoreCase = true)) {
+                    headers.forEach { (name, value) -> setRequestProperty(name, value) }
+                }
+            }
+            val status = connection.responseCode
+            if (status in 300..399) {
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                if (location.isNullOrBlank()) throw IOException("Download redirect omitted its Location header.")
+                current = URL(current, location)
+            } else {
+                return connection
+            }
+        }
+        throw IOException("Download server exceeded the redirect limit.")
     }
 
     private fun parseContentRange(value: String?): Triple<Long, Long, Long?>? {
