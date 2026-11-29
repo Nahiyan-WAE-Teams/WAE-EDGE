@@ -622,6 +622,7 @@ private fun ModelsScreen(
     onNotify: (String) -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    var pendingRemoval by remember { mutableStateOf<ModelEntry?>(null) }
     LaunchedEffect(selectedTab, activeHubModel, hubFiles.size, hubError, hubLoading) {
         if (selectedTab == 1 && !hubLoading) {
             if (activeHubModel != null && hubFiles.isEmpty() && hubError == null) {
@@ -632,6 +633,22 @@ private fun ModelsScreen(
         }
     }
     Column(Modifier.fillMaxSize()) {
+        pendingRemoval?.let { model ->
+            AlertDialog(
+                onDismissRequest = { pendingRemoval = null },
+                title = { Text("Remove model?") },
+                text = { Text("Remove ${model.name} from this library? Downloaded app-managed files will be deleted. Imported files remain in their original location.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onRemoveModel(model)
+                        pendingRemoval = null
+                    }) { Text("Remove") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingRemoval = null }) { Text("Cancel") }
+                }
+            )
+        }
         ScreenHeading("MODEL DISCOVERY", "Model library", "Browse public Hugging Face repositories or manage local GGUF files.")
         Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(14.dp), modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
             Column(Modifier.padding(13.dp)) {
@@ -694,7 +711,7 @@ private fun ModelsScreen(
                                     }
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { onRemoveModel(model) }) { Text("Remove") }
+                                    TextButton(onClick = { pendingRemoval = model }) { Text("Remove") }
                                     TextButton(enabled = model.accessible && model.uri != null, onClick = {
                                         model.uri?.let(onSelectModel)
                                         onNotify("Selected ${model.name}. Generation settings apply to this model.")
