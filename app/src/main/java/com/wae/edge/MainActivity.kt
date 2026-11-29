@@ -74,7 +74,8 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     val modelStore = remember(context) { ModelLibraryStore(context) }
     val recoveryStore = remember(context) { DownloadRecoveryStore(context) }
     val recoveredDownload = remember(context) { recoveryStore.load() }
-    val hubRepository = remember { HuggingFaceRepository() }
+    val secretStore = remember(context) { LocalSecretStore(context) }
+    val hubRepository = remember(secretStore) { HuggingFaceRepository { secretStore.read("hf_token") } }
     var importedModels by remember { mutableStateOf(modelStore.load()) }
     var hubQuery by remember { mutableStateOf("") }
     var hubModels by remember { mutableStateOf(emptyList<HubModel>()) }
@@ -87,6 +88,7 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
         mutableStateOf(recoveredDownload?.let { "Interrupted download retained. Reopen this repository and tap Download on the same file to resume." })
     }
     var downloadJob by remember { mutableStateOf<Job?>(null) }
+    var hfToken by remember { mutableStateOf(secretStore.read("hf_token").orEmpty()) }
     var dark by remember { mutableStateOf(preferences.getBoolean("dark_theme", true)) }
     var tab by remember { mutableStateOf(AppTab.Chat) }
     var prompt by remember { mutableStateOf("") }
@@ -291,7 +293,10 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                                                 val downloaded = downloader.download(
                                                     url = hubRepository.downloadUrl(modelId, file.path),
                                                     fileName = destinationName,
-                                                    expectedSha256 = file.lfsSha256
+                                                    expectedSha256 = file.lfsSha256,
+                                                    headers = secretStore.read("hf_token")?.let { token ->
+                                                        mapOf("Authorization" to "Bearer $token")
+                                                    } ?: emptyMap()
                                                 ) { progress -> downloadProgress = progress }
                                                 val entry = ModelEntry(
                                                     name = file.displayName,
@@ -355,6 +360,13 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                         )
                         AppTab.Runtime -> RuntimeScreen(deviceProfile)
                         AppTab.Settings -> SettingsScreen(
+                            hfToken = hfToken,
+                            onHfTokenChange = { hfToken = it },
+                            onSaveHfToken = {
+                                secretStore.write("hf_token", hfToken.trim().takeIf { it.isNotEmpty() })
+                                hfToken = secretStore.read("hf_token").orEmpty()
+                                scope.launch { snackbarHostState.showSnackbar(if (hfToken.isBlank()) "Hugging Face token removed." else "Hugging Face token saved securely.") }
+                            },
                             dark = dark,
                             onThemeChange = { dark = it; preferences.edit().putBoolean("dark_theme", it).apply() },
                             selectedModelName = importedModels.firstOrNull { it.uri == selectedModel }?.name ?: "No model selected",
@@ -958,6 +970,9 @@ private fun MetricCard(title: String, value: String, detail: String, modifier: M
 
 @Composable
 private fun SettingsScreen(
+    hfToken: String,
+    onHfTokenChange: (String) -> Unit,
+    onSaveHfToken: () -> Unit,
     dark: Boolean, onThemeChange: (Boolean) -> Unit,
     selectedModelName: String,
     temperature: Float, onTemperatureChange: (Float) -> Unit,
@@ -998,6 +1013,24 @@ private fun SettingsScreen(
                 topK, onTopKChange, repeatPenalty, onRepeatPenaltyChange,
                 maxTokens, onMaxTokensChange, contextLength, onContextLengthChange, onResetGeneration
             )
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("HUGGING FACE ACCESS", fontSize = 10.sp, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Optional access token", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = hfToken,
+                        onValueChange = onHfTokenChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        placeholder = { Text("hf_…") }
+                    )
+                    Text("Used only for Hugging Face API and model-file access. Encrypted with Android Keystore on this device.", fontSize = 10.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = onSaveHfToken) { Text(if (hfToken.isBlank()) "Remove saved token" else "Save token securely") }
+                }
+            }
             SettingsCard("PRIVACY", "Local-first storage", "No cloud inference configured")
             SettingsCard("ABOUT", "WAE edge", "Version 0.1.0 · Development build")
         }
