@@ -1,6 +1,7 @@
 package com.wae.edge
 
 import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -39,7 +40,8 @@ private val MutedLight = Color(0xFF66756E)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { WaeEdgeApp() }
+        val deviceProfile = DeviceProfile.detect(this)
+        setContent { WaeEdgeApp(deviceProfile) }
     }
 }
 
@@ -50,11 +52,12 @@ private enum class AppTab(val label: String) {
 private data class ModelEntry(
     val name: String,
     val format: String,
-    val uri: String? = null
+    val uri: String? = null,
+    val sizeBytes: Long? = null
 )
 
 @Composable
-private fun WaeEdgeApp() {
+private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     var dark by remember { mutableStateOf(true) }
     var tab by remember { mutableStateOf(AppTab.Chat) }
     var prompt by remember { mutableStateOf("") }
@@ -64,14 +67,23 @@ private fun WaeEdgeApp() {
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         uri?.let {
-            val displayName = it.lastPathSegment
-                ?.substringAfterLast('/')
-                ?.substringAfterLast(':')
-                ?: "Imported GGUF model"
+            val displayName = try {
+                contentResolver.query(it, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                } ?: it.lastPathSegment?.substringAfterLast('/') ?: "Imported GGUF model"
+            } catch (_: Exception) {
+                it.lastPathSegment?.substringAfterLast('/') ?: "Imported GGUF model"
+            }
+            val sizeBytes = try {
+                contentResolver.query(it, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
+                }
+            } catch (_: Exception) { null }
             importedModels = importedModels + ModelEntry(
                 name = displayName,
                 format = "GGUF · imported file",
-                uri = it.toString()
+                uri = it.toString(),
+                sizeBytes = sizeBytes
             )
         }
     }
@@ -147,9 +159,10 @@ private fun WaeEdgeApp() {
                         )
                         AppTab.Models -> ModelsScreen(
                             models = importedModels,
+                            deviceProfile = deviceProfile,
                             onImport = { picker.launch(arrayOf("*/*")) }
                         )
-                        AppTab.Runtime -> RuntimeScreen()
+                        AppTab.Runtime -> RuntimeScreen(deviceProfile)
                         AppTab.Settings -> SettingsScreen(
                             dark = dark,
                             onThemeChange = { dark = it }
@@ -382,9 +395,21 @@ private fun QuickAction(
 }
 
 @Composable
-private fun ModelsScreen(models: List<ModelEntry>, onImport: () -> Unit) {
+private fun ModelsScreen(
+    models: List<ModelEntry>,
+    deviceProfile: DeviceProfile,
+    onImport: () -> Unit
+) {
     Column(Modifier.fillMaxSize()) {
-        ScreenHeading("LOCAL ASSETS", "Model library", "Import and organize local GGUF model files.")
+        ScreenHeading("MODEL DISCOVERY", "Model library", "Recommendations are calculated from this device's detected hardware.")
+        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(14.dp), modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
+            Column(Modifier.padding(13.dp)) {
+                Text("DEVICE PROFILE READY", fontSize = 9.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("${deviceProfile.manufacturer} ${deviceProfile.model}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("${deviceProfile.totalRamGb.toInt()} GB RAM · ${deviceProfile.cpuCores} CPU cores · Android ${deviceProfile.androidVersion}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Row(
             Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -447,7 +472,11 @@ private fun ModelsScreen(models: List<ModelEntry>, onImport: () -> Unit) {
                                 Text(model.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(model.format, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text("IMPORTED", fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                            val assessment = ModelCompatibility.assess(model.sizeBytes, deviceProfile)
+                            Column(horizontalAlignment = Alignment.End) {
+                                RecommendationChip(assessment.level)
+                                Text(model.sizeBytes?.asGb() ?: "Size unknown", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -456,8 +485,22 @@ private fun ModelsScreen(models: List<ModelEntry>, onImport: () -> Unit) {
     }
 }
 
+
 @Composable
-private fun RuntimeScreen() {
+private fun RecommendationChip(level: RecommendationLevel) {
+    val (label, tint) = when (level) {
+        RecommendationLevel.RECOMMENDED -> "RECOMMENDED" to Color(0xFF2EAD78)
+        RecommendationLevel.POSSIBLE -> "POSSIBLE" to Color(0xFFE0A43B)
+        RecommendationLevel.NOT_RECOMMENDED -> "NOT RECOMMENDED" to Color(0xFFD65B5B)
+        RecommendationLevel.UNKNOWN -> "UNKNOWN" to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(color = tint.copy(alpha = 0.14f), shape = RoundedCornerShape(7.dp)) {
+        Text(label, modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp), color = tint, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun RuntimeScreen(device: DeviceProfile) {
     Column(Modifier.fillMaxSize()) {
         ScreenHeading("DEVICE TELEMETRY", "Runtime", "Backend status and measured performance.")
         Column(
@@ -474,13 +517,17 @@ private fun RuntimeScreen() {
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text("Qualcomm Snapdragon 662", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("Adreno 610 · ARM64 · OPPO A74 4G", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${device.manufacturer} ${device.model}", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("${device.soc.ifBlank { device.hardware }} · ${device.supportedAbis.firstOrNull() ?: "ABI unknown"}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(14.dp))
-                    RuntimeRow("Vulkan backend", "Pending device verification")
+                    RuntimeRow("Android", "${device.androidVersion} (API ${device.sdkInt})")
+                    RuntimeRow("CPU cores", device.cpuCores.toString())
+                    RuntimeRow("Total RAM", device.totalRamBytes.asGb())
+                    RuntimeRow("Available RAM", device.availableRamBytes.asGb())
+                    RuntimeRow("Free storage", device.availableStorageBytes.asGb())
+                    RuntimeRow("Vulkan advertised", if (device.vulkanAdvertised) "Yes · level ${device.vulkanLevel ?: "unknown"}" else "No / not reported")
                     RuntimeRow("GPU offload", "Not initialized")
-                    RuntimeRow("CPU inference", "Engine not integrated")
-                    RuntimeRow("Tokens / second", "—")
+                    RuntimeRow("Inference engine", "Not integrated")
                 }
             }
             Text(
@@ -491,8 +538,8 @@ private fun RuntimeScreen() {
                 fontWeight = FontWeight.Bold
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricCard("RAM", "—", "Awaiting telemetry", Modifier.weight(1f))
-                MetricCard("GPU", "—", "Driver telemetry", Modifier.weight(1f))
+                MetricCard("RAM", String.format("%.1f GB", device.availableRamGb), "Available at startup", Modifier.weight(1f))
+                MetricCard("STORAGE", String.format("%.1f GB", device.availableStorageGb), "Available", Modifier.weight(1f))
             }
             Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(14.dp)) {
                 Row(Modifier.padding(13.dp), verticalAlignment = Alignment.Top) {
