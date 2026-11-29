@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 
 private val Mint = Color(0xFF8CF5CE)
 private val DarkBg = Color(0xFF0D1110)
@@ -58,6 +59,7 @@ private data class ModelEntry(
 
 @Composable
 private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
+    val context = LocalContext.current
     var dark by remember { mutableStateOf(true) }
     var tab by remember { mutableStateOf(AppTab.Chat) }
     var prompt by remember { mutableStateOf("") }
@@ -68,7 +70,7 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     ) { uri ->
         uri?.let {
             val displayName = try {
-                contentResolver.query(it, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                context.contentResolver.query(it, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                     if (cursor.moveToFirst()) cursor.getString(0) else null
                 } ?: it.lastPathSegment?.substringAfterLast('/') ?: "Imported GGUF model"
             } catch (_: Exception) {
