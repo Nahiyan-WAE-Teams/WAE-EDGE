@@ -37,11 +37,13 @@ class ResumableModelDownloader(
         url: String,
         fileName: String,
         expectedSha256: String? = null,
+        expectedSizeBytes: Long? = null,
         headers: Map<String, String> = emptyMap(),
         onProgress: (Progress) -> Unit = {}
     ): File = withContext(Dispatchers.IO) {
         require(url.startsWith("https://", ignoreCase = true)) { "Model downloads must use HTTPS." }
         require(fileName.matches(Regex("[A-Za-z0-9._-]{1,180}"))) { "Invalid model filename." }
+        require(expectedSizeBytes == null || expectedSizeBytes > 0L) { "Expected model size must be positive." }
         stagingDirectory.mkdirs()
         val part = File(stagingDirectory, "${fileName}.part")
         val metadata = File(stagingDirectory, "${fileName}.download")
@@ -49,12 +51,16 @@ class ResumableModelDownloader(
         val saved = Properties().apply {
             if (metadata.isFile) metadata.inputStream().use { load(it) }
         }
-        if (saved.getProperty("url") != null && saved.getProperty("url") != url) {
+        val savedExpectedSize = saved.getProperty("expectedSize")?.toLongOrNull()
+        if ((saved.getProperty("url") != null && saved.getProperty("url") != url) ||
+            (savedExpectedSize != null && expectedSizeBytes != null && savedExpectedSize != expectedSizeBytes)
+        ) {
             part.delete()
             metadata.delete()
             saved.clear()
         }
         saved.setProperty("url", url)
+        expectedSizeBytes?.let { saved.setProperty("expectedSize", it.toString()) }
         persist(metadata, saved)
 
         var lastError: IOException? = null
@@ -76,8 +82,10 @@ class ResumableModelDownloader(
                     val code = connection.responseCode
                     if (code == 416) {
                         val total = saved.getProperty("total")?.toLongOrNull()
-                        if (total != null && offset == total) {
-                            verifyAndPromote(part, target, metadata, expectedSha256)
+                        if (total != null && offset == total &&
+                            (expectedSizeBytes == null || total == expectedSizeBytes)
+                        ) {
+                            verifyAndPromote(part, target, metadata, expectedSha256, expectedSizeBytes)
                             return@withContext target
                         }
                         part.delete()
@@ -132,6 +140,9 @@ class ResumableModelDownloader(
                     val totalBytes = if (code == HttpURLConnection.HTTP_PARTIAL) {
                         parsedRange!!.third
                     } else responseLength.takeIf { it >= 0L }
+                    if (expectedSizeBytes != null && totalBytes != null && totalBytes != expectedSizeBytes) {
+                        throw IOException("Remote file size changed or does not match Hugging Face metadata.")
+                    }
                     if (!responseEtag.isNullOrBlank()) saved.setProperty("etag", responseEtag)
                     if (!responseLastModified.isNullOrBlank()) saved.setProperty("lastModified", responseLastModified)
                     if (totalBytes != null) saved.setProperty("total", totalBytes.toString())
@@ -154,12 +165,12 @@ class ResumableModelDownloader(
                             output.fd.sync()
                         }
                     }
-                    val expectedTotal = saved.getProperty("total")?.toLongOrNull()
+                    val expectedTotal = expectedSizeBytes ?: saved.getProperty("total")?.toLongOrNull()
                     if (expectedTotal != null && part.length() != expectedTotal) {
                         throw IOException("Transfer incomplete (${part.length()} of ${expectedTotal} bytes).")
                     }
                     onProgress(Progress(part.length(), expectedTotal, attempt, append))
-                    verifyAndPromote(part, target, metadata, expectedSha256)
+                    verifyAndPromote(part, target, metadata, expectedSha256, expectedSizeBytes)
                     return@withContext target
                 } finally {
                     connection.disconnect()
@@ -234,8 +245,17 @@ class ResumableModelDownloader(
         }
     }
 
-    private fun verifyAndPromote(part: File, target: File, metadata: File, expectedSha256: String?) {
+    private fun verifyAndPromote(
+        part: File,
+        target: File,
+        metadata: File,
+        expectedSha256: String?,
+        expectedSizeBytes: Long?
+    ) {
         if (!part.isFile) throw IOException("Partial model file is missing.")
+        if (expectedSizeBytes != null && part.length() != expectedSizeBytes) {
+            throw IOException("Downloaded model size does not match repository metadata.")
+        }
         if (!expectedSha256.isNullOrBlank() && !sha256(part).equals(expectedSha256.trim(), ignoreCase = true)) {
             part.delete()
             metadata.delete()
