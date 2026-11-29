@@ -70,7 +70,7 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     ) { uri ->
         uri?.let {
             val displayName = try {
-                context.context.contentResolver.query(it, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                context.contentResolver.query(it, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                     if (cursor.moveToFirst()) cursor.getString(0) else null
                 } ?: it.lastPathSegment?.substringAfterLast('/') ?: "Imported GGUF model"
             } catch (_: Exception) {
