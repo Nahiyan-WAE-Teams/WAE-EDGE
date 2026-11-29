@@ -250,6 +250,11 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                                     }
                                 }
                             },
+                            onBackHubResults = {
+                                activeHubModel = null
+                                hubFiles = emptyList()
+                                hubError = null
+                            },
                             onOpenHubModel = { modelId ->
                                 activeHubModel = modelId
                                 hubFiles = emptyList()
@@ -676,6 +681,7 @@ private fun ModelsScreen(
                 onQueryChange = onHubQueryChange,
                 onSearch = onSearchHub,
                 onOpenModel = onOpenHubModel,
+                onBackToResults = onBackHubResults,
                 onDownload = onDownloadHubFile,
                 onCancelDownload = onCancelDownload
             )
@@ -697,6 +703,7 @@ private fun HubDiscoveryScreen(
     onQueryChange: (String) -> Unit,
     onSearch: (String) -> Unit,
     onOpenModel: (String) -> Unit,
+    onBackToResults: () -> Unit,
     onDownload: (HubFile) -> Unit,
     onCancelDownload: () -> Unit
 ) {
@@ -746,7 +753,7 @@ private fun HubDiscoveryScreen(
         }
         if (activeModel != null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { onOpenModel("") }) { Text("Back to results") }
+                TextButton(onClick = onBackToResults) { Text("Back to results") }
                 Text(activeModel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
             if (files.isEmpty() && !loading && error == null) {
