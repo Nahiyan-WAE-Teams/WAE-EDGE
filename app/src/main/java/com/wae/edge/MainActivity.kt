@@ -57,20 +57,27 @@ private data class ModelEntry(
     val name: String,
     val format: String,
     val uri: String? = null,
-    val sizeBytes: Long? = null
+    val sizeBytes: Long? = null,
+    val accessible: Boolean = true
 )
 
 @Composable
 private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     val context = LocalContext.current
-    var dark by remember { mutableStateOf(true) }
+    var dark by remember { mutableStateOf(false) }
     var tab by remember { mutableStateOf(AppTab.Chat) }
     var prompt by remember { mutableStateOf("") }
-    var importedModels by remember { mutableStateOf(emptyList<ModelEntry>()) }
+    val modelStore = remember(context) { ModelLibraryStore(context) }
+    var importedModels by remember { mutableStateOf(modelStore.load()) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val preferences = remember(context) { context.getSharedPreferences("wae_edge_preferences", android.content.Context.MODE_PRIVATE) }
+    dark = preferences.getBoolean("dark_theme", true)
     var selectedModel by remember { mutableStateOf(preferences.getString("selected_model", null)) }
+    if (selectedModel != null && importedModels.none { it.uri == selectedModel && it.accessible }) {
+        selectedModel = null
+        preferences.edit().remove("selected_model").apply()
+    }
     val initialGenerationKey = selectedModel?.let { "model_${it.hashCode()}_" } ?: "model_default_"
     var temperature by remember { mutableFloatStateOf(preferences.getFloat(initialGenerationKey + "temperature", 0.7f)) }
     var topP by remember { mutableFloatStateOf(preferences.getFloat(initialGenerationKey + "top_p", 0.9f)) }
@@ -114,12 +121,15 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                     if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
                 }
             } catch (_: Exception) { null }
-            importedModels = importedModels + ModelEntry(
+            val entry = ModelEntry(
                 name = displayName,
                 format = "GGUF · imported file",
                 uri = it.toString(),
-                sizeBytes = sizeBytes
+                sizeBytes = sizeBytes,
+                accessible = context.contentResolver.persistedUriPermissions.any { grant -> grant.uri == it && grant.isReadPermission }
             )
+            importedModels = importedModels + entry
+            modelStore.save(importedModels)
         }
     }
 
@@ -185,7 +195,10 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
             }
         ) { insets ->
             Column(Modifier.fillMaxSize().padding(insets).imePadding()) {
-                TopBar(dark = dark, onThemeToggle = { dark = !dark })
+                TopBar(dark = dark, onThemeToggle = {
+                    dark = !dark
+                    preferences.edit().putBoolean("dark_theme", dark).apply()
+                })
                 AnimatedContent(targetState = tab, label = "screen-transition") { current ->
                     when (current) {
                         AppTab.Chat -> ChatScreen(
