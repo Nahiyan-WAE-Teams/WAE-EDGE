@@ -584,6 +584,7 @@ private fun ModelsScreen(
     downloadMessage: String?,
     onHubQueryChange: (String) -> Unit,
     onSearchHub: (String) -> Unit,
+    onBackHubResults: () -> Unit,
     onOpenHubModel: (String) -> Unit,
     onDownloadHubFile: (HubFile) -> Unit,
     onCancelDownload: () -> Unit,
