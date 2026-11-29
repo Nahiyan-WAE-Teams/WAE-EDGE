@@ -1,6 +1,7 @@
 package com.wae.edge
 
 import android.os.Bundle
+import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -317,6 +318,28 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                                 }
                             },
                             onCancelDownload = { downloadJob?.cancel() },
+                            onRemoveModel = { model ->
+                                val source = model.uri
+                                if (source != null) {
+                                    if (source.startsWith("content://")) {
+                                        runCatching {
+                                            context.contentResolver.releasePersistableUriPermission(
+                                                Uri.parse(source),
+                                                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                            )
+                                        }
+                                    } else {
+                                        runCatching { File(source).delete() }
+                                    }
+                                    if (selectedModel == source) {
+                                        selectedModel = null
+                                        preferences.edit().remove("selected_model").apply()
+                                    }
+                                    importedModels = importedModels.filterNot { it.uri == source }
+                                    modelStore.save(importedModels)
+                                    scope.launch { snackbarHostState.showSnackbar("Removed ${model.name} from the local library.") }
+                                }
+                            },
                             onSelectModel = { uri ->
                                 selectedModel = uri
                                 preferences.edit().putString("selected_model", uri).apply()
@@ -594,6 +617,7 @@ private fun ModelsScreen(
     onOpenHubModel: (String) -> Unit,
     onDownloadHubFile: (HubFile) -> Unit,
     onCancelDownload: () -> Unit,
+    onRemoveModel: (ModelEntry) -> Unit,
     onSelectModel: (String) -> Unit,
     onNotify: (String) -> Unit
 ) {
@@ -670,6 +694,7 @@ private fun ModelsScreen(
                                     }
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { onRemoveModel(model) }) { Text("Remove") }
                                     TextButton(enabled = model.accessible && model.uri != null, onClick = {
                                         model.uri?.let(onSelectModel)
                                         onNotify("Selected ${model.name}. Generation settings apply to this model.")
