@@ -1,6 +1,7 @@
 package com.wae.edge
 
 import android.content.Context
+import android.net.Uri
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -45,6 +46,19 @@ internal class ModelLibraryStore(context: Context) {
         } catch (_: Exception) {
             emptyList()
         }
+    }
+
+    fun isAccessible(source: String?): Boolean {
+        if (source.isNullOrBlank()) return false
+        if (!source.startsWith("content://")) return File(source).isFile
+        val uri = Uri.parse(source)
+        val hasGrant = appContext.contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isReadPermission
+        }
+        if (!hasGrant) return false
+        return runCatching {
+            appContext.contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+        }.getOrDefault(false)
     }
 
     fun save(models: List<ModelEntry>) {
