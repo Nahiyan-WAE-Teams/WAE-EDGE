@@ -53,7 +53,7 @@ private enum class AppTab(val label: String) {
     Chat("Chat"), Models("Models"), Runtime("Runtime"), Settings("Settings")
 }
 
-private data class ModelEntry(
+internal data class ModelEntry(
     val name: String,
     val format: String,
     val uri: String? = null,
