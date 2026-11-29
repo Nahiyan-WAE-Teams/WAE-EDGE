@@ -60,8 +60,16 @@ class ResumableModelDownloader(
         for (attempt in 1..maxAttempts) {
             coroutineContext.ensureActive()
             try {
-                val offset = part.takeIf { it.exists() }?.length() ?: 0L
+                var offset = part.takeIf { it.exists() }?.length() ?: 0L
                 val oldEtag = saved.getProperty("etag")
+                val oldLastModified = saved.getProperty("lastModified")
+                val validator = oldEtag?.takeIf { it.isNotBlank() } ?: oldLastModified?.takeIf { it.isNotBlank() }
+                if (offset > 0L && validator == null) {
+                    // Without a validator, a mutable "main" URL could serve a different object.
+                    part.delete()
+                    saved.remove("total")
+                    offset = 0L
+                }
                 val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = connectTimeoutMs
                     readTimeout = readTimeoutMs
@@ -70,7 +78,7 @@ class ResumableModelDownloader(
                     setRequestProperty("Accept-Encoding", "identity")
                     if (offset > 0L) {
                         setRequestProperty("Range", "bytes=${offset}-")
-                        if (!oldEtag.isNullOrBlank()) setRequestProperty("If-Range", oldEtag)
+                        setRequestProperty("If-Range", validator!!)
                     }
                 }
                 try {
@@ -91,24 +99,35 @@ class ResumableModelDownloader(
                         throw IOException("Download server returned HTTP ${code}.")
                     }
                     val responseEtag = connection.getHeaderField("ETag")
+                    val responseLastModified = connection.getHeaderField("Last-Modified")
                     val contentRange = connection.getHeaderField("Content-Range")
-                    val append = offset > 0L && code == HttpURLConnection.HTTP_PARTIAL &&
-                        contentRange?.startsWith("bytes ${offset}-", ignoreCase = true) == true
-                    if (offset > 0L && code == HttpURLConnection.HTTP_PARTIAL && !append) {
-                        throw IOException("Server returned an invalid Content-Range; partial data was retained.")
+                    val parsedRange = if (code == HttpURLConnection.HTTP_PARTIAL) parseContentRange(contentRange) else null
+                    if (code == HttpURLConnection.HTTP_PARTIAL && parsedRange == null) {
+                        throw IOException("Server returned a malformed Content-Range; partial data was retained.")
+                    }
+                    if (code == HttpURLConnection.HTTP_PARTIAL && parsedRange!!.first != offset) {
+                        throw IOException("Server returned an unexpected byte range; partial data was retained.")
+                    }
+                    val append = offset > 0L && code == HttpURLConnection.HTTP_PARTIAL
+                    val responseLength = connection.getHeaderFieldLong("Content-Length", -1L)
+                    if (code == HttpURLConnection.HTTP_PARTIAL && responseLength >= 0L &&
+                        responseLength != parsedRange!!.second - parsedRange.first + 1L
+                    ) {
+                        throw IOException("Content-Length does not match Content-Range.")
                     }
                     if (offset > 0L && code == HttpURLConnection.HTTP_OK) {
                         // Range was ignored or If-Range detected a changed object. This is a full response.
                         part.delete()
                         saved.remove("etag")
+                        saved.remove("lastModified")
                         saved.remove("total")
                     }
                     val startOffset = if (append) offset else 0L
-                    val responseLength = connection.getHeaderFieldLong("Content-Length", -1L)
                     val totalBytes = if (code == HttpURLConnection.HTTP_PARTIAL) {
-                        contentRange?.substringAfterLast('/')?.toLongOrNull()
+                        parsedRange!!.third
                     } else responseLength.takeIf { it >= 0L }
                     if (!responseEtag.isNullOrBlank()) saved.setProperty("etag", responseEtag)
+                    if (!responseLastModified.isNullOrBlank()) saved.setProperty("lastModified", responseLastModified)
                     if (totalBytes != null) saved.setProperty("total", totalBytes.toString())
                     persist(metadata, saved)
 
@@ -147,6 +166,17 @@ class ResumableModelDownloader(
             }
         }
         throw IOException("Download paused after ${maxAttempts} attempts. Partial data was retained for resume.", lastError)
+    }
+
+    private fun parseContentRange(value: String?): Triple<Long, Long, Long?>? {
+        if (value.isNullOrBlank()) return null
+        val match = Regex("^bytes (\\d+)-(\\d+)/(\\d+|\\*)$", RegexOption.IGNORE_CASE).matchEntire(value.trim())
+            ?: return null
+        val start = match.groupValues[1].toLongOrNull() ?: return null
+        val end = match.groupValues[2].toLongOrNull() ?: return null
+        val total = match.groupValues[3].takeIf { it != "*" }?.toLongOrNull()
+        if (end < start || (total != null && (total <= end || total <= 0L))) return null
+        return Triple(start, end, total)
     }
 
     private fun persist(file: File, properties: Properties) {
