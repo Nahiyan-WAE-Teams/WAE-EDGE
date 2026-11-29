@@ -64,19 +64,17 @@ private data class ModelEntry(
 @Composable
 private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     val context = LocalContext.current
-    var dark by remember { mutableStateOf(false) }
-    var tab by remember { mutableStateOf(AppTab.Chat) }
-    var prompt by remember { mutableStateOf("") }
+    val preferences = remember(context) { context.getSharedPreferences("wae_edge_preferences", android.content.Context.MODE_PRIVATE) }
     val modelStore = remember(context) { ModelLibraryStore(context) }
     var importedModels by remember { mutableStateOf(modelStore.load()) }
+    var dark by remember { mutableStateOf(preferences.getBoolean("dark_theme", true)) }
+    var tab by remember { mutableStateOf(AppTab.Chat) }
+    var prompt by remember { mutableStateOf("") }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val preferences = remember(context) { context.getSharedPreferences("wae_edge_preferences", android.content.Context.MODE_PRIVATE) }
-    dark = preferences.getBoolean("dark_theme", true)
-    var selectedModel by remember { mutableStateOf(preferences.getString("selected_model", null)) }
-    if (selectedModel != null && importedModels.none { it.uri == selectedModel && it.accessible }) {
-        selectedModel = null
-        preferences.edit().remove("selected_model").apply()
+    val savedModel = preferences.getString("selected_model", null)
+    var selectedModel by remember {
+        mutableStateOf(savedModel?.takeIf { saved -> importedModels.any { it.uri == saved && it.accessible } })
     }
     val initialGenerationKey = selectedModel?.let { "model_${it.hashCode()}_" } ?: "model_default_"
     var temperature by remember { mutableFloatStateOf(preferences.getFloat(initialGenerationKey + "temperature", 0.7f)) }
@@ -228,7 +226,7 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                         AppTab.Runtime -> RuntimeScreen(deviceProfile)
                         AppTab.Settings -> SettingsScreen(
                             dark = dark,
-                            onThemeChange = { dark = it },
+                            onThemeChange = { dark = it; preferences.edit().putBoolean("dark_theme", it).apply() },
                             selectedModelName = importedModels.firstOrNull { it.uri == selectedModel }?.name ?: "No model selected",
                             temperature = temperature, onTemperatureChange = { temperature = it; preferences.edit().putFloat(generationKey + "temperature", it).apply() },
                             topP = topP, onTopPChange = { topP = it; preferences.edit().putFloat(generationKey + "top_p", it).apply() },
@@ -549,7 +547,11 @@ private fun ModelsScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(model.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(model.format, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    if (model.accessible) model.format else "GGUF · source permission unavailable",
+                                    fontSize = 10.sp,
+                                    color = if (model.accessible) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFD65B5B)
+                                )
                             }
                             val assessment = ModelCompatibility.assess(model.sizeBytes, deviceProfile)
                             Column(horizontalAlignment = Alignment.End) {
@@ -562,10 +564,13 @@ private fun ModelsScreen(
                             if (selectedModel == model.uri) {
                                 Text("SELECTED FOR CHAT", color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             } else {
-                                TextButton(onClick = {
-                                    model.uri?.let(onSelectModel)
-                                    onNotify("Selected " + model.name + ". Generation settings apply to this model.")
-                                }) { Text("Use this model") }
+                                TextButton(
+                                    enabled = model.accessible && model.uri != null,
+                                    onClick = {
+                                        model.uri?.let(onSelectModel)
+                                        onNotify("Selected " + model.name + ". Generation settings apply to this model.")
+                                    }
+                                ) { Text("Use this model") }
                             }
                         }
                     }
