@@ -60,7 +60,7 @@ internal class HuggingFaceRepository(
     }
 
     fun listGgufFiles(modelId: String, revision: String = "main"): List<HubFile> {
-        require(modelId.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"))) {
+        require(isValidModelId(modelId)) {
             "Invalid Hugging Face model ID."
         }
         val encodedRevision = encode(revision)
@@ -120,6 +120,14 @@ internal class HuggingFaceRepository(
             body
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun isValidModelId(value: String): Boolean {
+        val parts = value.split('/')
+        return parts.size == 2 && parts.all { part ->
+            part != "." && part != ".." &&
+                part.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]*"))
         }
     }
 
