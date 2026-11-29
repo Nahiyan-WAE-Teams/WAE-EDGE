@@ -1,7 +1,6 @@
 package com.wae.edge
 
 import android.content.Context
-import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 
