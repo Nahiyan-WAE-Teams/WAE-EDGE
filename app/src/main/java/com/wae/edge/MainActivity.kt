@@ -30,6 +30,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
+import java.io.File
 
 private val Mint = Color(0xFF8CF5CE)
 private val DarkBg = Color(0xFF0D1110)
@@ -66,7 +71,17 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("wae_edge_preferences", android.content.Context.MODE_PRIVATE) }
     val modelStore = remember(context) { ModelLibraryStore(context) }
+    val hubRepository = remember { HuggingFaceRepository() }
     var importedModels by remember { mutableStateOf(modelStore.load()) }
+    var hubQuery by remember { mutableStateOf("") }
+    var hubModels by remember { mutableStateOf(emptyList<HubModel>()) }
+    var hubFiles by remember { mutableStateOf(emptyList<HubFile>()) }
+    var activeHubModel by remember { mutableStateOf<String?>(null) }
+    var hubLoading by remember { mutableStateOf(false) }
+    var hubError by remember { mutableStateOf<String?>(null) }
+    var downloadProgress by remember { mutableStateOf<ResumableModelDownloader.Progress?>(null) }
+    var downloadMessage by remember { mutableStateOf<String?>(null) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
     var dark by remember { mutableStateOf(preferences.getBoolean("dark_theme", true)) }
     var tab by remember { mutableStateOf(AppTab.Chat) }
     var prompt by remember { mutableStateOf("") }
@@ -210,6 +225,87 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                             deviceProfile = deviceProfile,
                             onImport = { picker.launch(arrayOf("*/*")) },
                             selectedModel = selectedModel,
+                            hubQuery = hubQuery,
+                            hubModels = hubModels,
+                            hubFiles = hubFiles,
+                            activeHubModel = activeHubModel,
+                            hubLoading = hubLoading,
+                            hubError = hubError,
+                            downloadProgress = downloadProgress,
+                            downloadMessage = downloadMessage,
+                            onHubQueryChange = { hubQuery = it },
+                            onSearchHub = { query ->
+                                hubQuery = query
+                                hubLoading = true
+                                hubError = null
+                                scope.launch {
+                                    try {
+                                        hubModels = withContext(Dispatchers.IO) { hubRepository.searchModels(query) }
+                                        activeHubModel = null
+                                        hubFiles = emptyList()
+                                    } catch (error: Exception) {
+                                        hubError = error.message ?: "Could not reach Hugging Face."
+                                    } finally {
+                                        hubLoading = false
+                                    }
+                                }
+                            },
+                            onOpenHubModel = { modelId ->
+                                activeHubModel = modelId
+                                hubFiles = emptyList()
+                                hubLoading = true
+                                hubError = null
+                                scope.launch {
+                                    try {
+                                        hubFiles = withContext(Dispatchers.IO) { hubRepository.listGgufFiles(modelId) }
+                                        if (hubFiles.isEmpty()) hubError = "No GGUF files were found in this repository."
+                                    } catch (error: Exception) {
+                                        hubError = error.message ?: "Could not load repository files."
+                                    } finally {
+                                        hubLoading = false
+                                    }
+                                }
+                            },
+                            onDownloadHubFile = { file ->
+                                if (downloadJob?.isActive != true) {
+                                    val modelId = activeHubModel
+                                    if (modelId != null) {
+                                        val safeName = "hf_${(modelId + file.path).hashCode().toLong().let { kotlin.math.abs(it) }}_${file.displayName.replace(Regex("[^A-Za-z0-9._-]"), "_")}".take(175)
+                                        val destinationName = if (safeName.endsWith(".gguf", true)) safeName else "$safeName.gguf"
+                                        downloadMessage = "Starting ${file.displayName}"
+                                        downloadProgress = null
+                                        downloadJob = scope.launch {
+                                            try {
+                                                val downloader = ResumableModelDownloader(File(context.filesDir, "models"))
+                                                val downloaded = downloader.download(
+                                                    url = hubRepository.downloadUrl(modelId, file.path),
+                                                    fileName = destinationName,
+                                                    expectedSha256 = file.lfsSha256
+                                                ) { progress -> downloadProgress = progress }
+                                                val entry = ModelEntry(
+                                                    name = file.displayName,
+                                                    format = "GGUF · Hugging Face · $modelId",
+                                                    uri = downloaded.absolutePath,
+                                                    sizeBytes = downloaded.length(),
+                                                    accessible = true
+                                                )
+                                                importedModels = importedModels.filterNot { it.uri == entry.uri } + entry
+                                                modelStore.save(importedModels)
+                                                downloadMessage = "Downloaded and verified: ${file.displayName}"
+                                                snackbarHostState.showSnackbar("Model added to your local library.")
+                                            } catch (cancelled: CancellationException) {
+                                                downloadMessage = "Paused. Partial data is retained for resume."
+                                                throw cancelled
+                                            } catch (error: Exception) {
+                                                downloadMessage = error.message ?: "Download failed. Retry to resume."
+                                            } finally {
+                                                downloadJob = null
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            onCancelDownload = { downloadJob?.cancel() },
                             onSelectModel = { uri ->
                                 selectedModel = uri
                                 preferences.edit().putString("selected_model", uri).apply()
