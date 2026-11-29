@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "com.wae.edge"
-        minSdk = 33
+        minSdk = 26
         targetSdk = 35
         versionCode = 1
         versionName = "0.2.0"
