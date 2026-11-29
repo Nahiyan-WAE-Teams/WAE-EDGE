@@ -710,6 +710,14 @@ private fun ModelsScreen(
                                         Text(model.sizeBytes?.asGb() ?: "Size unknown", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
+                                Text(
+                                    ModelCompatibility.assess(model.sizeBytes, deviceProfile).reason,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { pendingRemoval = model }) { Text("Remove") }
                                     TextButton(enabled = model.accessible && model.uri != null, onClick = {
@@ -823,6 +831,7 @@ private fun HubDiscoveryScreen(
                                 Text(file.displayName, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(file.sizeBytes?.asGb() ?: "Size unknown", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 RecommendationChip(assessment.level)
+                                Text(assessment.reason, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             Button(onClick = { onDownload(file) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
                                 Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(15.dp))
