@@ -71,16 +71,20 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("wae_edge_preferences", android.content.Context.MODE_PRIVATE) }
     val modelStore = remember(context) { ModelLibraryStore(context) }
+    val recoveryStore = remember(context) { DownloadRecoveryStore(context) }
+    val recoveredDownload = remember(context) { recoveryStore.load() }
     val hubRepository = remember { HuggingFaceRepository() }
     var importedModels by remember { mutableStateOf(modelStore.load()) }
     var hubQuery by remember { mutableStateOf("") }
     var hubModels by remember { mutableStateOf(emptyList<HubModel>()) }
     var hubFiles by remember { mutableStateOf(emptyList<HubFile>()) }
-    var activeHubModel by remember { mutableStateOf<String?>(null) }
+    var activeHubModel by remember { mutableStateOf(recoveredDownload?.repoId) }
     var hubLoading by remember { mutableStateOf(false) }
     var hubError by remember { mutableStateOf<String?>(null) }
     var downloadProgress by remember { mutableStateOf<ResumableModelDownloader.Progress?>(null) }
-    var downloadMessage by remember { mutableStateOf<String?>(null) }
+    var downloadMessage by remember {
+        mutableStateOf(recoveredDownload?.let { "Interrupted download retained. Reopen this repository and tap Download on the same file to resume." })
+    }
     var downloadJob by remember { mutableStateOf<Job?>(null) }
     var dark by remember { mutableStateOf(preferences.getBoolean("dark_theme", true)) }
     var tab by remember { mutableStateOf(AppTab.Chat) }
@@ -277,6 +281,7 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                                     if (modelId != null) {
                                         val safeName = "hf_${(modelId + file.path).hashCode().toLong().let { kotlin.math.abs(it) }}_${file.displayName.replace(Regex("[^A-Za-z0-9._-]"), "_")}".take(175)
                                         val destinationName = if (safeName.endsWith(".gguf", true)) safeName else "$safeName.gguf"
+                                        recoveryStore.save(PendingModelDownload(modelId, file.path, destinationName, file.lfsSha256))
                                         downloadMessage = "Starting ${file.displayName}"
                                         downloadProgress = null
                                         downloadJob = scope.launch {
@@ -296,6 +301,7 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                                                 )
                                                 importedModels = importedModels.filterNot { it.uri == entry.uri } + entry
                                                 modelStore.save(importedModels)
+                                                recoveryStore.clear()
                                                 downloadMessage = "Downloaded and verified: ${file.displayName}"
                                                 snackbarHostState.showSnackbar("Model added to your local library.")
                                             } catch (cancelled: CancellationException) {
@@ -592,8 +598,14 @@ private fun ModelsScreen(
     onNotify: (String) -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    LaunchedEffect(selectedTab) {
-        if (selectedTab == 1 && hubModels.isEmpty() && !hubLoading) onSearchHub("")
+    LaunchedEffect(selectedTab, activeHubModel, hubFiles.size, hubError, hubLoading) {
+        if (selectedTab == 1 && !hubLoading) {
+            if (activeHubModel != null && hubFiles.isEmpty() && hubError == null) {
+                onOpenHubModel(activeHubModel)
+            } else if (activeHubModel == null && hubModels.isEmpty()) {
+                onSearchHub("")
+            }
+        }
     }
     Column(Modifier.fillMaxSize()) {
         ScreenHeading("MODEL DISCOVERY", "Model library", "Browse public Hugging Face repositories or manage local GGUF files.")
