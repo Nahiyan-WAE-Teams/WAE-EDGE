@@ -1,6 +1,5 @@
 package com.wae.edge
 
-import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
