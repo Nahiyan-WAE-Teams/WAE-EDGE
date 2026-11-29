@@ -94,14 +94,7 @@ object ModelCompatibility {
         val estimatedWorkingSet = (modelBytes * 1.25).toLong() + 512L * 1024L * 1024L
         val conservativeBudget = (device.totalRamBytes * 0.45).toLong()
         val tightBudget = (device.totalRamBytes * 0.65).toLong()
-        val storageHeadroom = device.availableStorageBytes >= modelBytes * 1.05
-
         return when {
-            !storageHeadroom -> ModelAssessment(
-                RecommendationLevel.NOT_RECOMMENDED,
-                "Not enough free storage for this model. Free space or choose another destination.",
-                estimatedWorkingSet
-            )
             estimatedWorkingSet <= conservativeBudget -> ModelAssessment(
                 RecommendationLevel.RECOMMENDED,
                 "Estimated memory footprint fits the conservative device budget. Actual performance still depends on context and runtime settings.",
