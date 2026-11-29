@@ -1,15 +1,18 @@
 name: Android CI
 
 on:
-  # Build only when explicitly requested. Routine commits do not consume CI minutes.
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build debug APK
+  verify:
+    name: Verify Android source
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -31,13 +34,8 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+      - name: Compile Kotlin sources
+        run: gradle --no-daemon :app:compileDebugKotlin
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: wae-edge-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 3
+      - name: Run Android Lint
+        run: gradle --no-daemon :app:lintDebug
