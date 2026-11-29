@@ -32,6 +32,17 @@ class ResumableModelDownloaderValidationTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsNonPositiveExpectedModelSizeBeforeNetworkAccess() {
+        runBlocking {
+            ResumableModelDownloader(File("build/test-download-size")).download(
+                url = "https://example.invalid/model.gguf",
+                fileName = "model.gguf",
+                expectedSizeBytes = 0L
+            )
+        }
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsFilenameWithWhitespace() {
         runBlocking {
             val staging = File("build/test-download-whitespace")
