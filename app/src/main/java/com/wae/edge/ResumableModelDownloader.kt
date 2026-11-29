@@ -88,7 +88,7 @@ class ResumableModelDownloader(
                         throw IOException("Server rejected resume offset; restarting transfer.")
                     }
                     if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
-                        throw IOException("Download server returned HTTP $" + "{code}.")
+                        throw IOException("Download server returned HTTP ${code}.")
                     }
                     val responseEtag = connection.getHeaderField("ETag")
                     val contentRange = connection.getHeaderField("Content-Range")
