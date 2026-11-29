@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -248,14 +249,24 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
         )
     }
 
-    MaterialTheme(colorScheme = colors) {
+    MaterialTheme(
+        colorScheme = colors,
+        shapes = Shapes(
+            extraSmall = RoundedCornerShape(8.dp),
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(16.dp),
+            large = RoundedCornerShape(22.dp),
+            extraLarge = RoundedCornerShape(28.dp)
+        )
+    ) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp
+                    tonalElevation = 2.dp,
+                    windowInsets = NavigationBarDefaults.windowInsets
                 ) {
                     AppTab.values().forEach { item ->
                         NavigationBarItem(
@@ -272,7 +283,7 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                                     contentDescription = item.label
                                 )
                             },
-                            label = { Text(item.label, fontSize = 10.sp) },
+                            label = { Text(item.label, fontSize = 11.sp, fontWeight = if (tab == item) FontWeight.SemiBold else FontWeight.Medium) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -431,68 +442,74 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
 
 @Composable
 private fun TopBar(dark: Boolean, onThemeToggle: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp
     ) {
-        Box(
-            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Mint),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Rounded.Bolt, contentDescription = null, tint = Color(0xFF06251A))
-        }
-        Spacer(Modifier.width(11.dp))
-        Column(Modifier.weight(1f)) {
-            Text("WAE edge", fontWeight = FontWeight.Bold, fontSize = 18.sp, letterSpacing = (-0.4).sp)
-            Text(
-                "ON-DEVICE AI WORKSTATION",
-                fontSize = 9.sp,
-                letterSpacing = 1.2.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceVariant
-        ) {
-            Row(
-                Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Mint),
+                contentAlignment = Alignment.Center
             ) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFFFB85C)))
-                Spacer(Modifier.width(6.dp))
+                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = Color(0xFF06251A), modifier = Modifier.size(24.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("WAE edge", fontWeight = FontWeight.Bold, fontSize = 19.sp, letterSpacing = (-0.5).sp)
                 Text(
-                    "ENGINE OFFLINE",
+                    "PRIVATE AI WORKSTATION",
                     fontSize = 9.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.35.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        }
-        IconButton(onClick = onThemeToggle) {
-            Icon(
-                if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                contentDescription = "Toggle theme"
-            )
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f), RoundedCornerShape(50))
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFE5A64B)))
+                    Spacer(Modifier.width(7.dp))
+                    Text("ENGINE OFFLINE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            IconButton(onClick = onThemeToggle) {
+                Icon(
+                    if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    contentDescription = "Toggle theme",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun ScreenHeading(kicker: String, title: String, subtitle: String? = null) {
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-        Text(
-            kicker.uppercase(),
-            color = MaterialTheme.colorScheme.primary,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.5.sp
-        )
-        Spacer(Modifier.height(5.dp))
-        Text(title, fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(3.dp).height(13.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                kicker.uppercase(),
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.35.sp
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(title, fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.85).sp)
         if (subtitle != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            Spacer(Modifier.height(5.dp))
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 19.sp)
         }
     }
 }
