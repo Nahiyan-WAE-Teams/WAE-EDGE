@@ -75,7 +75,7 @@ class ResumableModelDownloader(
                 }
                 try {
                     val code = connection.responseCode
-                    if (code == HttpURLConnection.HTTP_REQUESTED_RANGE_NOT_SATISFIABLE) {
+                    if (code == 416) {
                         val total = saved.getProperty("total")?.toLongOrNull()
                         if (total != null && offset == total) {
                             verifyAndPromote(part, target, metadata, expectedSha256)
