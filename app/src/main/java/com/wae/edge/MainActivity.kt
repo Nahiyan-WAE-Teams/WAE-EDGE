@@ -77,6 +77,24 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
             } catch (_: Exception) {
                 it.lastPathSegment?.substringAfterLast('/') ?: "Imported GGUF model"
             }
+            if (!displayName.lowercase().endsWith(".gguf")) {
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Choose a GGUF model file (.gguf).")
+                }
+                return@let
+            }
+            if (importedModels.any { model -> model.uri == it.toString() }) {
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("This model is already in your library.")
+                }
+                return@let
+            }
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    it,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) { }
             val sizeBytes = try {
                 context.contentResolver.query(it, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
                     if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
