@@ -12,6 +12,7 @@
 - Hugging Face Hub search and repository browsing, including GGUF file discovery, file sizes, gated-repository indication, and compatibility estimates.
 - HTTPS model downloads into app-private storage, with partial-file retention, byte-range resume, ETag/Last-Modified validation, retries, and optional SHA-256 verification.
 - Download recovery metadata is saved locally. After an app restart, reopen the same repository and select the same file to resume the staged transfer.
+- Optional Hugging Face access token, encrypted with an AES-GCM key held by Android Keystore. Authorization headers are not forwarded to redirected CDN hosts.
 - Generation controls are saved per selected model. They are not connected to an inference engine yet.
 - Runtime diagnostics clearly distinguish advertised device features from initialized backends.
 
@@ -27,7 +28,7 @@ GitHub Actions runs unit tests, Kotlin compilation, Android Lint, and debug APK 
 
 ## Hugging Face access
 
-Public repositories can be searched without an account. Gated or private repositories require the user to have the appropriate Hugging Face access and authentication; token support is not yet implemented in the app. The app does not upload the device profile to Hugging Face.
+Public repositories can be searched without an account. Gated or private repositories require the user to have the appropriate Hugging Face access and an access token. The token can be entered in Settings and is encrypted locally using Android Keystore. Public search works without a token. The app does not upload the device profile to Hugging Face.
 
 ## Download behavior
 
