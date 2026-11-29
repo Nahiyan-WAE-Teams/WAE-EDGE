@@ -34,6 +34,5 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     debugImplementation("androidx.compose.ui:ui-tooling")
-    implementation("com.arm:ai-chat:0.1.0")
     testImplementation("junit:junit:4.13.2")
 }
