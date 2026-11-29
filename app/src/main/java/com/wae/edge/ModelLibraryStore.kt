@@ -1,6 +1,7 @@
 package com.wae.edge
 
 import android.content.Context
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -36,7 +37,7 @@ internal class ModelLibraryStore(context: Context) {
                             format = item.optString("format", "GGUF · imported file"),
                             uri = uri,
                             sizeBytes = item.optLong("sizeBytes", -1L).takeIf { it >= 0L },
-                            accessible = uri in grants
+                            accessible = if (uri.startsWith("content://")) uri in grants else File(uri).isFile
                         )
                     )
                 }
