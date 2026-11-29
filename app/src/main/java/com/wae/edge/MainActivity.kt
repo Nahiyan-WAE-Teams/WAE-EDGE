@@ -49,6 +49,17 @@ private val Ink = Color(0xFF14201B)
 private val MutedDark = Color(0xFF9AA9A2)
 private val MutedLight = Color(0xFF66756E)
 
+private fun formatBytes(bytes: Double): String {
+    val units = listOf("B", "KB", "MB", "GB", "TB")
+    var value = bytes.coerceAtLeast(0.0)
+    var unit = 0
+    while (value >= 1024.0 && unit < units.lastIndex) {
+        value /= 1024.0
+        unit++
+    }
+    return if (unit == 0) "${value.toLong()} ${units[unit]}" else "%.1f %s".format(value, units[unit])
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -147,7 +158,7 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                         val reserveBytes = 128L * 1024L * 1024L
                         if (availableBytes < expectedSize || availableBytes - expectedSize < reserveBytes) {
                             throw IllegalStateException(
-                                "Not enough app storage. Free at least ${formatBytes(expectedSize + reserveBytes - availableBytes)} more before downloading."
+                                "Not enough app storage. Free at least ${formatBytes(expectedSize.toDouble() + reserveBytes - availableBytes)} more before downloading."
                             )
                         }
                     }
