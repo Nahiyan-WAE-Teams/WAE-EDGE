@@ -259,47 +259,83 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
             extraLarge = RoundedCornerShape(28.dp)
         )
     ) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            bottomBar = {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 2.dp,
-                    windowInsets = NavigationBarDefaults.windowInsets
-                ) {
-                    AppTab.values().forEach { item ->
-                        NavigationBarItem(
-                            selected = tab == item,
-                            onClick = { tab = item },
-                            icon = {
-                                Icon(
-                                    imageVector = when (item) {
-                                        AppTab.Chat -> Icons.Rounded.Forum
-                                        AppTab.Models -> Icons.Rounded.Memory
-                                        AppTab.Runtime -> Icons.Rounded.Tune
-                                        AppTab.Settings -> Icons.Rounded.Settings
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val useNavigationRail = maxWidth >= 600.dp
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                bottomBar = {
+                    if (!useNavigationRail) {
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 2.dp,
+                            windowInsets = NavigationBarDefaults.windowInsets
+                        ) {
+                            AppTab.values().forEach { item ->
+                                NavigationBarItem(
+                                    selected = tab == item,
+                                    onClick = { tab = item },
+                                    icon = {
+                                        Icon(
+                                            imageVector = when (item) {
+                                                AppTab.Chat -> Icons.Rounded.Forum
+                                                AppTab.Models -> Icons.Rounded.Memory
+                                                AppTab.Runtime -> Icons.Rounded.Tune
+                                                AppTab.Settings -> Icons.Rounded.Settings
+                                            },
+                                            contentDescription = item.label
+                                        )
                                     },
-                                    contentDescription = item.label
+                                    label = { Text(item.label, fontSize = 11.sp, fontWeight = if (tab == item) FontWeight.SemiBold else FontWeight.Medium) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.surfaceVariant
+                                    )
                                 )
-                            },
-                            label = { Text(item.label, fontSize = 11.sp, fontWeight = if (tab == item) FontWeight.SemiBold else FontWeight.Medium) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        )
+                            }
+                        }
                     }
                 }
-            }
-        ) { insets ->
-            Column(Modifier.fillMaxSize().padding(insets).imePadding()) {
-                TopBar(dark = dark, onThemeToggle = {
-                    dark = !dark
-                    preferences.edit().putBoolean("dark_theme", dark).apply()
-                })
-                AnimatedContent(targetState = tab, label = "screen-transition") { current ->
+            ) { insets ->
+                Row(Modifier.fillMaxSize().padding(insets).imePadding()) {
+                    if (useNavigationRail) {
+                        NavigationRail(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            windowInsets = NavigationRailDefaults.windowInsets
+                        ) {
+                            AppTab.values().forEach { item ->
+                                NavigationRailItem(
+                                    selected = tab == item,
+                                    onClick = { tab = item },
+                                    icon = {
+                                        Icon(
+                                            imageVector = when (item) {
+                                                AppTab.Chat -> Icons.Rounded.Forum
+                                                AppTab.Models -> Icons.Rounded.Memory
+                                                AppTab.Runtime -> Icons.Rounded.Tune
+                                                AppTab.Settings -> Icons.Rounded.Settings
+                                            },
+                                            contentDescription = item.label
+                                        )
+                                    },
+                                    label = { Text(item.label, fontSize = 10.sp) },
+                                    alwaysShowLabel = true
+                                )
+                            }
+                        }
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        TopBar(dark = dark, onThemeToggle = {
+                            dark = !dark
+                            preferences.edit().putBoolean("dark_theme", dark).apply()
+                        })
+                        AnimatedContent(
+                            modifier = Modifier.weight(1f),
+                            targetState = tab,
+                            label = "screen-transition"
+                        ) { current ->
                     when (current) {
                         AppTab.Chat -> ChatScreen(
                             prompt = prompt,
@@ -433,6 +469,8 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                                 preferences.edit().putFloat(generationKey + "temperature", 0.7f).putFloat(generationKey + "top_p", 0.9f).putInt(generationKey + "top_k", 40).putFloat(generationKey + "repeat_penalty", 1.1f).putInt(generationKey + "max_tokens", 512).putInt(generationKey + "context_length", 2048).apply()
                             }
                         )
+                    }
+                        }
                     }
                 }
             }
