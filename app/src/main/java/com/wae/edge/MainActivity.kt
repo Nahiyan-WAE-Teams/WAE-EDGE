@@ -335,58 +335,22 @@ private fun WaeEdgeApp(deviceProfile: DeviceProfile) {
                                 }
                             },
                             onDownloadHubFile = { file ->
-                                if (downloadJob?.isActive != true) {
-                                    val modelId = activeHubModel
-                                    if (modelId != null) {
-                                        val repoFolder = File(
-                                            File(context.filesDir, "models"),
-                                            "hf_${kotlin.math.abs(modelId.hashCode().toLong())}"
-                                        )
-                                        val parentPath = file.path.substringBeforeLast('/', "")
-                                        val stagingFolder = if (parentPath.isBlank()) repoFolder else {
-                                            File(repoFolder, "dir_${kotlin.math.abs(parentPath.hashCode().toLong())}")
-                                        }
-                                        val safeName = file.displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(175)
-                                        val destinationName = if (safeName.endsWith(".gguf", true)) safeName else "$safeName.gguf"
-                                        recoveryStore.save(PendingModelDownload(modelId, file.path, destinationName, file.lfsSha256))
-                                        downloadMessage = "Starting ${file.displayName}"
-                                        downloadProgress = null
-                                        downloadJob = scope.launch {
-                                            try {
-                                                val downloader = ResumableModelDownloader(stagingFolder)
-                                                val downloaded = downloader.download(
-                                                    url = hubRepository.downloadUrl(modelId, file.path),
-                                                    fileName = destinationName,
-                                                    expectedSha256 = file.lfsSha256,
-                                                    headers = secretStore.read("hf_token")?.let { token ->
-                                                        mapOf("Authorization" to "Bearer $token")
-                                                    } ?: emptyMap()
-                                                ) { progress -> downloadProgress = progress }
-                                                val entry = ModelEntry(
-                                                    name = file.displayName,
-                                                    format = "GGUF · Hugging Face · $modelId",
-                                                    uri = downloaded.absolutePath,
-                                                    sizeBytes = downloaded.length(),
-                                                    accessible = true
-                                                )
-                                                importedModels = importedModels.filterNot { it.uri == entry.uri } + entry
-                                                modelStore.save(importedModels)
-                                                recoveryStore.clear()
-                                                downloadMessage = "Downloaded and verified: ${file.displayName}"
-                                                snackbarHostState.showSnackbar("Model added to your local library.")
-                                            } catch (cancelled: CancellationException) {
-                                                downloadMessage = "Paused. Partial data is retained for resume."
-                                                throw cancelled
-                                            } catch (error: Exception) {
-                                                downloadMessage = error.message ?: "Download failed. Retry to resume."
-                                            } finally {
-                                                downloadJob = null
-                                            }
-                                        }
+                                val modelId = activeHubModel
+                                if (modelId != null) {
+                                    val safeName = file.displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(175)
+                                    val destinationName = if (safeName.endsWith(".gguf", true)) safeName else "$safeName.gguf"
+                                    val request = PendingModelDownload(modelId, file.path, destinationName, file.lfsSha256)
+                                    if (downloadQueue.none { it.repoId == request.repoId && it.path == request.path }) {
+                                        downloadQueue = downloadQueue + request
+                                        recoveryStore.save(downloadQueue)
+                                        downloadMessage = "${downloadQueue.size} file(s) in download queue."
                                     }
+                                    startDownloadQueue()
                                 }
                             },
+                            queuedDownloadCount = downloadQueue.size,
                             onCancelDownload = { downloadJob?.cancel() },
+                            onResumeDownloadQueue = { startDownloadQueue() },
                             onRemoveModel = { model ->
                                 val source = model.uri
                                 if (source != null) {
